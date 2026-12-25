@@ -53,7 +53,13 @@ interface BookingCtx {
 
 const Ctx = stableContext<BookingCtx | null>("Booking", null);
 
-export function BookingProvider({ children }: { children: ReactNode }) {
+export function BookingProvider({
+  children,
+  initialData,
+}: {
+  children: ReactNode;
+  initialData?: BookingData | null;
+}) {
   const { lang } = useI18n();
   const { user } = useGuestAuth();
   const role = useStaffRole();
@@ -62,9 +68,9 @@ export function BookingProvider({ children }: { children: ReactNode }) {
   const canWrite = role.canWrite;
   const isViewer = role.isViewer;
   const admin = role.isAdmin;
-  const [data, setData] = useState<BookingData>(() => emptyBookingData());
+  const [data, setData] = useState<BookingData>(() => initialData ?? emptyBookingData());
   const [ready, setReady] = useState(false);
-  const [loaded, setLoaded] = useState(false);
+  const [loaded, setLoaded] = useState(Boolean(initialData));
   const [error, setError] = useState<unknown>(null);
   const latest = useRef(data);
   latest.current = data;

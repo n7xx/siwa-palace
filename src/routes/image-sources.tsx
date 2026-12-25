@@ -1,5 +1,6 @@
 import {
   brandImageMetadata,
+  headLang,
   breadcrumbJsonLd,
   canonicalMetadata,
   pageSocialMetadata,
@@ -11,10 +12,10 @@ import { useInterfaceCopy } from "@/lib/interface-copy";
 import { KershefFigure } from "@/components/Editorial";
 
 export const Route = createFileRoute("/image-sources")({
-  head: () => ({
+  head: (ctx) => ({
     meta: [
-      ...brandImageMetadata(),
-      ...canonicalMetadata("/image-sources").meta,
+      ...brandImageMetadata(headLang(ctx?.match ?? {})),
+      ...canonicalMetadata("/image-sources", headLang(ctx?.match ?? {})).meta,
       { title: "Image sources — Siwa Palace" },
       {
         name: "description",
@@ -26,7 +27,7 @@ export const Route = createFileRoute("/image-sources")({
         "Owner-curated property photography and credited Siwa heritage photography.",
       ),
     ],
-    links: canonicalMetadata("/image-sources").links,
+    links: canonicalMetadata("/image-sources", headLang(ctx?.match ?? {})).links,
     scripts: [breadcrumbJsonLd("/image-sources", "Image sources")],
   }),
   component: ImageSourcesPage,

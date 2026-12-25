@@ -1,5 +1,6 @@
 import {
   brandImageMetadata,
+  headLang,
   breadcrumbJsonLd,
   canonicalMetadata,
   pageSocialMetadata,
@@ -25,10 +26,10 @@ import { importedText } from "@/lib/booking-listing-copy";
 import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/contact")({
-  head: () => ({
+  head: (ctx) => ({
     meta: [
-      ...brandImageMetadata(),
-      ...canonicalMetadata("/contact").meta,
+      ...brandImageMetadata(headLang(ctx?.match ?? {})),
+      ...canonicalMetadata("/contact", headLang(ctx?.match ?? {})).meta,
       { title: "Contact Siwa Palace | Hotel in Siwa Oasis, Egypt" },
       {
         name: "description",
@@ -40,7 +41,7 @@ export const Route = createFileRoute("/contact")({
         "Get in touch with Siwa Palace Ecolodges Houses.",
       ),
     ],
-    links: canonicalMetadata("/contact").links,
+    links: canonicalMetadata("/contact", headLang(ctx?.match ?? {})).links,
     scripts: [breadcrumbJsonLd("/contact", "Contact")],
   }),
   component: ContactPage,

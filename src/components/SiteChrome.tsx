@@ -35,6 +35,14 @@ import { AccountControl } from "@/components/AccountControl";
 import { GuestNotificationBell } from "@/components/GuestNotificationBell";
 import { BookingJourney } from "@/components/booking/BookingJourney";
 
+/** Keep ?lang= on internal navigation so Arabic pages stay Arabic. */
+export function langSearch(lang: string) {
+  return (prev: Record<string, unknown>) => {
+    const { lang: _previous, ...rest } = prev;
+    return lang === "en" ? rest : { ...rest, lang };
+  };
+}
+
 const selectCls =
   "rounded-md border border-current/20 bg-transparent px-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-ring [&>option]:bg-card [&>option]:text-foreground";
 
@@ -150,6 +158,7 @@ export const NAV: {
 ];
 
 export function Header({ overlay = false }: { overlay?: boolean }) {
+  const { lang } = useI18n();
   const ui = useInterfaceCopy();
   const c = useCopy();
   const bc = useBc();
@@ -224,7 +233,7 @@ export function Header({ overlay = false }: { overlay?: boolean }) {
               variant="ghost"
               className="h-auto min-h-9 max-w-44 whitespace-normal px-3 text-xs text-current hover:bg-current/10 hover:text-current"
             >
-              <Link to="/manage">
+              <Link to="/manage" search={langSearch(lang)}>
                 <CalendarDays aria-hidden />
                 {bc("bk.manage.title")}
               </Link>
@@ -237,7 +246,7 @@ export function Header({ overlay = false }: { overlay?: boolean }) {
         </div>
       </div>
       <div className="header-main mx-auto grid max-w-[1440px] grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-5 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:gap-8 lg:px-8">
-        <Link to="/" className="flex min-w-0 items-center gap-3">
+        <Link to="/" search={langSearch(lang)} className="flex min-w-0 items-center gap-3">
           <BrandLogo className="h-12 w-12 lg:h-14 lg:w-14" />
           <span className="flex min-w-0 flex-col leading-none">
             <span className="whitespace-nowrap font-display text-lg font-semibold min-[380px]:text-2xl">
@@ -262,6 +271,7 @@ export function Header({ overlay = false }: { overlay?: boolean }) {
             >
               <Link
                 to={n.to}
+                search={langSearch(lang)}
                 activeOptions={{ exact: n.to === "/" }}
                 activeProps={{ "aria-current": "page" }}
               >
@@ -278,7 +288,7 @@ export function Header({ overlay = false }: { overlay?: boolean }) {
               variant="hospitality"
               className="h-auto min-h-12 max-w-48 whitespace-normal px-5 py-3 text-sm"
             >
-              <Link to="/book">
+              <Link to="/book" search={langSearch(lang)}>
                 {c("nav.enquire")} <ArrowUpRight className="rtl:-scale-x-100" aria-hidden />
               </Link>
             </Button>
@@ -328,13 +338,14 @@ export function Header({ overlay = false }: { overlay?: boolean }) {
           </div>
           {!onBookingPage && (
             <Button asChild variant="hospitality" className="mt-6 h-12 w-full">
-              <Link to="/book" onClick={() => setOpen(false)}>
+              <Link to="/book" search={langSearch(lang)} onClick={() => setOpen(false)}>
                 {c("nav.enquire")} <ArrowUpRight aria-hidden className="rtl:-scale-x-100" />
               </Link>
             </Button>
           )}
           <Link
             to="/manage"
+            search={langSearch(lang)}
             onClick={() => setOpen(false)}
             className="mt-3 block text-center text-sm uppercase tracking-[0.16em] opacity-80"
           >
@@ -352,6 +363,7 @@ export const SOCIAL = [
 ];
 
 function MobileBottomNav() {
+  const { lang } = useI18n();
   const c = useCopy();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const items = [
@@ -375,6 +387,7 @@ function MobileBottomNav() {
           >
             <Link
               to={to}
+              search={langSearch(lang)}
               aria-label={c(key)}
               aria-current={active ? "page" : undefined}
               title={c(key)}
@@ -419,7 +432,7 @@ export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) 
               variant="link"
               className="h-auto min-h-11 shrink-0 px-0 text-footer-accent underline-offset-4 hover:text-footer-foreground"
             >
-              <Link to="/book">
+              <Link to="/book" search={langSearch(lang)}>
                 {c("nav.enquire")}
                 <ArrowUpRight aria-hidden className="rtl:-scale-x-100" />
               </Link>
@@ -429,7 +442,7 @@ export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) 
       )}
       <div className="mx-auto grid max-w-7xl grid-cols-1 gap-x-10 gap-y-10 px-5 py-12 sm:grid-cols-2 lg:grid-cols-12 lg:px-8">
         <div className="sm:col-span-2 lg:col-span-4">
-          <Link to="/" className="inline-flex items-center gap-4">
+          <Link to="/" search={langSearch(lang)} className="inline-flex items-center gap-4">
             <img
               src={brandLogo}
               alt=""
@@ -479,7 +492,7 @@ export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) 
           <ul className="mt-3">
             {NAV.filter((n) => n.to !== "/faq" && n.to !== "/contact").map((n) => (
               <li key={n.to}>
-                <Link to={n.to} className={footerLink}>
+                <Link to={n.to} search={langSearch(lang)} className={footerLink}>
                   {c(n.key)}
                 </Link>
               </li>
@@ -490,32 +503,32 @@ export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) 
           <h2 className="footer-heading">{c("footer.guest")}</h2>
           <ul className="mt-3">
             <li>
-              <Link to="/book" className={footerLink}>
+              <Link to="/book" search={langSearch(lang)} className={footerLink}>
                 {c("nav.enquire")}
               </Link>
             </li>
             <li>
-              <Link to="/manage" className={footerLink}>
+              <Link to="/manage" search={langSearch(lang)} className={footerLink}>
                 {bc("bk.manage.title")}
               </Link>
             </li>
             <li>
-              <Link to="/faq" className={footerLink}>
+              <Link to="/faq" search={langSearch(lang)} className={footerLink}>
                 {c("nav.faq")}
               </Link>
             </li>
             <li>
-              <Link to="/contact" className={footerLink}>
+              <Link to="/contact" search={langSearch(lang)} className={footerLink}>
                 {c("nav.contact")}
               </Link>
             </li>
             <li>
-              <Link to="/privacy" className={footerLink}>
+              <Link to="/privacy" search={langSearch(lang)} className={footerLink}>
                 {c("footer.privacy")}
               </Link>
             </li>
             <li>
-              <Link to="/terms" className={footerLink}>
+              <Link to="/terms" search={langSearch(lang)} className={footerLink}>
                 {c("footer.terms")}
               </Link>
             </li>
@@ -584,6 +597,7 @@ export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) 
           {c("footer.imagery")}{" "}
           <Link
             to="/image-sources"
+            search={langSearch(lang)}
             className="font-medium text-footer-accent underline-offset-4 hover:underline"
           >
             {c("footer.imageSources")}

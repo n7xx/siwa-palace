@@ -1,5 +1,7 @@
 // Public origin used when VITE_SITE_URL is not configured. Set
 // VITE_SITE_URL to the real public domain before a production build.
+import { HOTEL_FACTS, PRICE_RANGE_USD, ROOM_TYPE_FACTS } from "./seo-facts";
+
 const FALLBACK_ORIGIN = "https://siwapalace.com";
 const SOCIAL_IMAGE_PATH = "/og-share-v3.jpg";
 
@@ -34,9 +36,22 @@ export function socialImageUrl(siteUrl = import.meta.env["VITE_SITE_URL"]): stri
   return new URL(SOCIAL_IMAGE_PATH, `${siteOrigin(siteUrl)}/`).href;
 }
 
-export function brandImageMetadata() {
+const OG_LOCALES: Record<string, string> = {
+  en: "en_US",
+  ar: "ar_EG",
+  fr: "fr_FR",
+  de: "de_DE",
+  it: "it_IT",
+  es: "es_ES",
+  ru: "ru_RU",
+};
+
+export function brandImageMetadata(lang = "en") {
+  const locale = OG_LOCALES[lang] ?? "en_US";
   const url = socialImageUrl();
   return [
+    { name: "language", content: lang === "ar" ? "ar-EG" : lang },
+    { httpEquiv: "content-language", content: lang === "ar" ? "ar-EG" : lang },
     { property: "og:image", content: url },
     { property: "og:image:secure_url", content: url },
     { property: "og:image:type", content: "image/jpeg" },
@@ -47,14 +62,16 @@ export function brandImageMetadata() {
       content: "Aerial view of Siwa Palace ecolodge, palm groves and spring pool in Siwa Oasis",
     },
     { property: "og:site_name", content: "Siwa Palace" },
-    { property: "og:locale", content: "en_US" },
+    { property: "og:locale", content: locale },
     // The site ships seven locales on the same URLs (client switch,
     // no per-locale paths), so og:locale:alternate is the truthful
     // signal; hreflang would need distinct locale URLs.
-    ...["ar_EG", "fr_FR", "de_DE", "it_IT", "es_ES", "ru_RU"].map((locale) => ({
-      property: "og:locale:alternate",
-      content: locale,
-    })),
+    ...Object.values(OG_LOCALES)
+      .filter((alternate) => alternate !== locale)
+      .map((alternate) => ({
+        property: "og:locale:alternate",
+        content: alternate,
+      })),
     { name: "twitter:image", content: url },
     {
       name: "twitter:image:alt",
@@ -84,11 +101,15 @@ export function localizedUrl(path: string, lang: (typeof SEO_LANGUAGES)[number])
 }
 
 /** Canonical, hreflang cluster and matching Open Graph URL for one public path. */
-export function canonicalMetadata(path: string) {
+export function canonicalMetadata(path: string, lang = "en") {
+  const selfUrl =
+    lang !== "en" && (SEO_LANGUAGES as readonly string[]).includes(lang)
+      ? localizedUrl(path, lang as (typeof SEO_LANGUAGES)[number])
+      : canonicalUrl(path);
   return {
-    meta: [{ property: "og:url", content: canonicalUrl(path) }],
+    meta: [{ property: "og:url", content: selfUrl }],
     links: [
-      { rel: "canonical", href: canonicalUrl(path) },
+      { rel: "canonical", href: selfUrl },
       ...SEO_LANGUAGES.map((lang) => ({
         rel: "alternate",
         hrefLang: lang === "ar" ? "ar-EG" : lang,
@@ -106,7 +127,12 @@ export function jsonLdScript(data: Record<string, unknown>) {
   };
 }
 
-/** Factual lodging structured data. No rates, ratings, or availability are claimed. */
+/**
+ * Factual lodging structured data. Rates are the owner-confirmed
+ * per-room nightly totals including 14% tax, also shown as visible
+ * text on the home and rooms pages. No self-serving aggregate rating
+ * and no live availability are claimed.
+ */
 export function lodgingJsonLd() {
   const origin = siteOrigin();
   return jsonLdScript({
@@ -117,22 +143,23 @@ export function lodgingJsonLd() {
         "@id": `${origin}/#website`,
         url: `${origin}/`,
         name: "Siwa Palace",
-        alternateName: ["Siwa Palace Lodge", "فندق سيوة بالاس", "سيوة بالاس"],
+        alternateName: [...HOTEL_FACTS.alternateNames],
         publisher: { "@id": `${origin}/#lodging` },
         inLanguage: ["en", "ar", "fr", "de", "it", "es", "ru"],
       },
       {
         "@type": ["LodgingBusiness", "Hotel"],
         "@id": `${origin}/#lodging`,
-        name: "Siwa Palace Ecolodges Houses",
-        alternateName: "Siwa Palace Lodge",
+        name: "Siwa Palace Eco-Lodge",
+        alternateName: [...HOTEL_FACTS.alternateNames],
         url: `${origin}/`,
         mainEntityOfPage: { "@id": `${origin}/#website` },
         description:
-          "Siwa Palace Ecolodges Houses in Siwa Oasis, Egypt. Current rooms, prices and availability are shown on the booking pages.",
+          "Siwa Palace Eco-Lodge (سيوة بالاس) in Siwa Oasis, Egypt. Official direct booking for 15 rooms: 5 Single, 5 Double and 5 Triple.",
         image: socialImageUrl(),
         logo: `${origin}/icon-512.png`,
-        numberOfRooms: 15,
+        numberOfRooms: HOTEL_FACTS.totalRooms,
+        priceRange: PRICE_RANGE_USD,
         currenciesAccepted: "USD",
         availableLanguage: ["en", "ar", "fr", "de", "it", "es", "ru"],
         address: {
@@ -148,12 +175,38 @@ export function lodgingJsonLd() {
           latitude: 29.18165,
           longitude: 25.502354,
         },
-        hasMap: "https://www.google.com/maps/search/?api=1&query=Siwa+Palace+Eco-Lodge+Siwa+Oasis",
+        hasMap:
+          "https://www.google.com/maps/search/?api=1&query=Siwa+Palace+Eco-Lodge+Siwa+Oasis&query_place_id=ChIJT5-LFFOvehQRFcbLvtw2lMY",
         sameAs: [
           "https://www.instagram.com/siwa_palace/",
           "https://www.facebook.com/siwapalace/",
           "https://www.booking.com/hotel/eg/siwa-palace-lodge.html",
         ],
+        makesOffer: ROOM_TYPE_FACTS.map((room) => ({
+          "@type": "Offer",
+          name: `${room.nameEn} at Siwa Palace`,
+          url: `${origin}${room.path}`,
+          priceCurrency: "USD",
+          price: room.totalUsd.toFixed(2),
+          priceSpecification: {
+            "@type": "UnitPriceSpecification",
+            price: room.totalUsd.toFixed(2),
+            priceCurrency: "USD",
+            unitText: "per room per night including 14% tax",
+            valueAddedTaxIncluded: true,
+          },
+          itemOffered: {
+            "@type": "HotelRoom",
+            name: room.nameEn,
+            url: `${origin}${room.path}`,
+            occupancy: {
+              "@type": "QuantitativeValue",
+              minValue: room.minGuests,
+              maxValue: room.maxGuests,
+              unitText: "guests",
+            },
+          },
+        })),
         potentialAction: {
           "@type": "ReserveAction",
           name: "Request a stay",
@@ -222,31 +275,54 @@ export function destinationJsonLd(places: readonly { id: string; name: string }[
   });
 }
 
-/** Room-category structured data using verified occupancy rules only. */
+/** Room-category structured data with verified occupancy and rates. */
 export function roomCategoriesJsonLd() {
   const origin = siteOrigin();
-  const rooms = [
-    ["Single room", 1, 1],
-    ["Double room", 1, 2],
-    ["Triple room", 2, 3],
-  ] as const;
   return jsonLdScript({
     "@context": "https://schema.org",
     "@type": "ItemList",
     "@id": `${origin}/rooms#room-types`,
     name: "Room types at Siwa Palace",
     url: `${origin}/rooms`,
-    numberOfItems: rooms.length,
-    itemListElement: rooms.map(([name, minValue, maxValue], index) => ({
+    numberOfItems: ROOM_TYPE_FACTS.length,
+    itemListElement: ROOM_TYPE_FACTS.map((room, index) => ({
       "@type": "ListItem",
       position: index + 1,
       item: {
         "@type": "HotelRoom",
-        name,
-        url: `${origin}/book`,
+        name: room.nameEn,
+        alternateName: room.nameAr,
+        url: `${origin}${room.path}`,
+        image: socialImageUrl(),
         containedInPlace: { "@id": `${origin}/#lodging` },
-        occupancy: { "@type": "QuantitativeValue", minValue, maxValue, unitText: "guests" },
+        occupancy: {
+          "@type": "QuantitativeValue",
+          minValue: room.minGuests,
+          maxValue: room.maxGuests,
+          unitText: "guests",
+        },
+        offers: {
+          "@type": "Offer",
+          url: `${origin}${room.path}`,
+          priceCurrency: "USD",
+          price: room.totalUsd.toFixed(2),
+          priceSpecification: {
+            "@type": "UnitPriceSpecification",
+            price: room.totalUsd.toFixed(2),
+            priceCurrency: "USD",
+            unitText: "per room per night including 14% tax",
+            valueAddedTaxIncluded: true,
+          },
+        },
       },
     })),
   });
+}
+
+/** Language named by ?lang= in a route head match, defaulting to English. */
+export function headLang(match: { search?: { lang?: unknown } }): string {
+  const lang = match.search?.["lang"];
+  return typeof lang === "string" && (SEO_LANGUAGES as readonly string[]).includes(lang)
+    ? lang
+    : "en";
 }

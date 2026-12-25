@@ -1,5 +1,6 @@
 import {
   brandImageMetadata,
+  headLang,
   breadcrumbJsonLd,
   canonicalMetadata,
   pageSocialMetadata,
@@ -52,10 +53,10 @@ import {
 } from "lucide-react";
 
 export const Route = createFileRoute("/book/")({
-  head: () => ({
+  head: (ctx) => ({
     meta: [
-      ...brandImageMetadata(),
-      ...canonicalMetadata("/book").meta,
+      ...brandImageMetadata(headLang(ctx?.match ?? {})),
+      ...canonicalMetadata("/book", headLang(ctx?.match ?? {})).meta,
       { title: "Book Siwa Palace | Hotel Booking in Siwa Oasis" },
       {
         name: "description",
@@ -67,7 +68,7 @@ export const Route = createFileRoute("/book/")({
         "Book a stay at Siwa Palace in Siwa Oasis.",
       ),
     ],
-    links: canonicalMetadata("/book").links,
+    links: canonicalMetadata("/book", headLang(ctx?.match ?? {})).links,
     scripts: [breadcrumbJsonLd("/book", "Book a stay")],
   }),
   component: BookPage,

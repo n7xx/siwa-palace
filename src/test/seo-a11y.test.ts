@@ -38,7 +38,7 @@ describe("SEO and AEO metadata", () => {
     expect(rooms.meta).toEqual([{ property: "og:url", content: "https://siwapalace.com/rooms" }]);
   });
 
-  it("publishes lodging structured data without invented ratings or prices", () => {
+  it("publishes lodging structured data with verified prices and no self rating", () => {
     const script = lodgingJsonLd();
     expect(script.type).toBe("application/ld+json");
     const data = JSON.parse(script.children) as Record<string, unknown>;
@@ -46,9 +46,14 @@ describe("SEO and AEO metadata", () => {
     expect(graph.flatMap((node) => [node["@type"]].flat())).toContain("LodgingBusiness");
     const serialized = JSON.stringify(data);
     expect(serialized).not.toContain("aggregateRating");
-    expect(serialized).not.toContain("priceRange");
-    expect(serialized).not.toContain("offers");
-    expect(serialized).not.toContain("makesOffer");
+    // Owner-confirmed rates, also shown as visible text on home/rooms.
+    expect(serialized).toContain("priceRange");
+    expect(serialized).toContain("makesOffer");
+    expect(serialized).toContain("39.90");
+    expect(serialized).toContain("51.30");
+    expect(serialized).toContain("62.70");
+    expect(serialized).toContain("سيوة بالاس");
+    expect(serialized).toContain("Siwa Palace Eco-Lodge");
     expect(serialized).toContain("ReserveAction");
     expect(graph[1]).toHaveProperty("image", "https://siwapalace.com/og-share-v3.jpg");
     expect(graph[1]).toHaveProperty("numberOfRooms", 15);

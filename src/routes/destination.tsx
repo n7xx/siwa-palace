@@ -1,5 +1,6 @@
 import {
   brandImageMetadata,
+  headLang,
   breadcrumbJsonLd,
   canonicalMetadata,
   destinationJsonLd,
@@ -49,15 +50,15 @@ import { importedText } from "@/lib/booking-listing-copy";
 import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/destination")({
-  head: () => ({
+  head: (ctx) => ({
     meta: [
-      ...brandImageMetadata(),
-      ...canonicalMetadata("/destination").meta,
-      { title: "Siwa Oasis Travel Guide | Salt Lakes, Shali & Cleopatra Spring" },
+      ...brandImageMetadata(headLang(ctx?.match ?? {})),
+      ...canonicalMetadata("/destination", headLang(ctx?.match ?? {})).meta,
+      { title: "Siwa Oasis Guide | Salt Lakes & Shali" },
       {
         name: "description",
         content:
-          "A researched guide to twelve Siwa sights: Shali, the Oracle, Mountain of the Dead, Umm Ubayda, salt lakes, Cleopatra’s Spring, Fatnas, the Great Sand Sea, Dakrour, Siwa Protected Area, Bir Wahed and the Siwan House Museum. Sources and visitor advice.",
+          "A researched guide to twelve Siwa Oasis sights, from Shali and the Oracle to salt lakes, Cleopatra Spring and the Great Sand Sea, with sources.",
       },
       ...pageSocialMetadata(
         "Siwa Oasis — Twelve places to explore | Siwa Palace",
@@ -65,7 +66,7 @@ export const Route = createFileRoute("/destination")({
         "article",
       ),
     ],
-    links: canonicalMetadata("/destination").links,
+    links: canonicalMetadata("/destination", headLang(ctx?.match ?? {})).links,
     scripts: [
       breadcrumbJsonLd("/destination", "Siwa Oasis guide"),
       destinationJsonLd([

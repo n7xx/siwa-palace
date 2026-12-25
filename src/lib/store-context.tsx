@@ -42,13 +42,19 @@ const empty: StoreData = {
 };
 
 /** Website content from the owner's database; dashboard edits persist there and appear publicly at once. */
-export function StoreProvider({ children }: { children: ReactNode }) {
+export function StoreProvider({
+  children,
+  initialData,
+}: {
+  children: ReactNode;
+  initialData?: StoreData | null;
+}) {
   const { lang } = useI18n();
   const { data: booking, update: updateBooking } = useBooking();
   const role = useStaffRole();
-  const [data, setData] = useState<StoreData>(empty);
+  const [data, setData] = useState<StoreData>(initialData ?? empty);
   const [ready, setReady] = useState(false);
-  const [loaded, setLoaded] = useState(false);
+  const [loaded, setLoaded] = useState(Boolean(initialData));
   const [error, setError] = useState<unknown>(null);
   const latest = useRef(data);
   latest.current = data;

@@ -21,7 +21,7 @@ import {
   isStaleChunkError,
   reloadForStaleChunk,
 } from "../lib/stale-chunk-reload";
-import { I18nProvider } from "../lib/i18n";
+import { I18nProvider, loadBaseLang, ALL_LANGUAGES, type SiteLang } from "../lib/i18n";
 import { StoreProvider } from "../lib/store-context";
 import { ThemeProvider } from "../lib/theme";
 import { BookingProvider } from "../lib/booking/db";
@@ -29,6 +29,8 @@ import { GuestAuthProvider } from "@/lib/auth-context";
 import { SupportChatEntry } from "@/components/SupportChatEntry";
 import { independentApiEnabled } from "@/lib/api/config";
 import { getSsrIdentity } from "@/lib/api/identity.functions";
+import { getSsrPublicData } from "@/lib/api/public-data.functions";
+import { parseApiPublicRoomsData, parseApiSiteData } from "@/lib/api/public-data";
 
 function SiwanErrorShell({
   code,
@@ -135,7 +137,17 @@ function searchVerificationMetadata() {
     content?.trim() ? [{ name, content: content.trim() }] : [],
   );
 }
+function rootLang(search: Record<string, unknown>): SiteLang {
+  const lang = search["lang"];
+  return typeof lang === "string" && ALL_LANGUAGES.some((l) => l.code === lang)
+    ? (lang as SiteLang)
+    : "en";
+}
+
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  validateSearch: (search: Record<string, unknown>): { lang?: string } =>
+    typeof search["lang"] === "string" ? { lang: search["lang"] } : {},
+  loaderDeps: ({ search }) => ({ lang: rootLang(search as Record<string, unknown>) }),
   head: () => ({
     meta: [
       { charSet: "utf-8" },
@@ -175,9 +187,30 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   // SSR identity (independent API mode only): seed the auth provider so
   // the first HTML renders with the real user/roles. Legacy mode skips
   // the server call entirely and keeps its browser-owned session.
-  loader: async () => ({
-    identity: independentApiEnabled() ? await getSsrIdentity().catch(() => null) : null,
-  }),
+  loader: async ({ deps }) => {
+    // Preload the requested language catalog before SSR render so the
+    // first HTML is already in that language, not English swapped
+    // after hydration. Extra locales keep their client-side load.
+    if (deps.lang !== "en" && ["ar", "fr", "de", "it", "es", "ru"].includes(deps.lang)) {
+      await loadBaseLang(deps.lang as "ar").catch(() => {});
+    }
+    const [identity, rawPublicData] = await Promise.all([
+      independentApiEnabled() ? getSsrIdentity().catch(() => null) : Promise.resolve(null),
+      getSsrPublicData().catch(() => null),
+    ]);
+    let publicData = null;
+    if (rawPublicData) {
+      try {
+        publicData = {
+          site: parseApiSiteData(JSON.parse(rawPublicData.siteJson)),
+          booking: parseApiPublicRoomsData(JSON.parse(rawPublicData.roomsJson)),
+        };
+      } catch {
+        publicData = null;
+      }
+    }
+    return { lang: deps.lang, identity, publicData };
+  },
   shellComponent: RootShell,
   component: RootComponent,
   notFoundComponent: NotFoundComponent,
@@ -185,13 +218,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 });
 
 function RootShell({ children }: { children: ReactNode }) {
+  const { lang } = Route.useLoaderData();
+  const dir = ALL_LANGUAGES.find((l) => l.code === lang)?.dir ?? "ltr";
   return (
-    <html lang="en">
+    <html lang={lang} dir={dir}>
       <head>
         <HeadContent />
       </head>
       <body>
-        <I18nProvider>
+        <I18nProvider initialLang={lang}>
           <LocalizedPageMetadata />
           {children}
         </I18nProvider>
@@ -232,15 +267,15 @@ function DeferredToaster() {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
-  const { identity } = Route.useLoaderData();
+  const { identity, publicData } = Route.useLoaderData();
   useEffect(() => installStaleChunkReload(), []);
 
   return (
     <QueryClientProvider client={queryClient}>
       <GuestAuthProvider initialIdentity={identity}>
         <ThemeProvider>
-          <BookingProvider>
-            <StoreProvider>
+          <BookingProvider initialData={publicData?.booking ?? null}>
+            <StoreProvider initialData={publicData?.site ?? null}>
               {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
               <Outlet />
               <SupportChatEntry />

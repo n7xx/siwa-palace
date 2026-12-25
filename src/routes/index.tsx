@@ -1,5 +1,6 @@
 import {
   brandImageMetadata,
+  headLang,
   canonicalMetadata,
   lodgingJsonLd,
   pageSocialMetadata,
@@ -20,6 +21,7 @@ import {
 } from "@/lib/media";
 import { RoomCard } from "@/components/RoomCard";
 import { GoogleReviews } from "@/components/GoogleReviews";
+import { HotelFactsSection } from "@/components/HotelFactsSection";
 import { ArrowDown, ArrowUpRight, MapPin, Sun, HeartHandshake, Backpack } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PropertyOverview, ListedRoomCard } from "@/components/BookingProperty";
@@ -29,22 +31,33 @@ import heroDesktop from "@/assets/hero-aerial-desktop.webp";
 import heroMobile from "@/assets/hero-aerial-mobile.webp";
 
 export const Route = createFileRoute("/")({
-  head: () => ({
+  head: (ctx) => ({
     meta: [
-      ...brandImageMetadata(),
-      ...canonicalMetadata("/").meta,
-      { title: "Siwa Palace | Hotel in Siwa Oasis, Egypt — Rooms & Booking" },
+      ...brandImageMetadata(headLang(ctx?.match ?? {})),
+      ...canonicalMetadata("/", headLang(ctx?.match ?? {})).meta,
+      {
+        title:
+          headLang(ctx?.match ?? {}) === "ar"
+            ? "سيوة بالاس | فندق في واحة سيوة، مصر: الغرف والحجز المباشر"
+            : "Siwa Palace | Hotel in Siwa Oasis, Egypt: Rooms & Direct Booking",
+      },
       {
         name: "description",
         content:
-          "Book direct at Siwa Palace, an eco hotel in Siwa Oasis, Egypt with 15 single, double and triple rooms in a palm grove setting.",
+          headLang(ctx?.match ?? {}) === "ar"
+            ? "احجز مباشرة في سيوة بالاس، فندق بيئي في واحة سيوة بمصر فيه 15 غرفة فردية ومزدوجة وثلاثية، بأسعار تبدأ من 39.90 دولارا لليلة شاملة الضريبة."
+            : "Book direct at Siwa Palace, an eco hotel in Siwa Oasis, Egypt with 15 single, double and triple rooms, from USD 39.90 per night including tax.",
       },
       ...pageSocialMetadata(
-        "Siwa Palace Ecolodge | Siwa Oasis, Egypt",
-        "Stay among the palm groves of Siwa Oasis: kershef ecolodge rooms, a natural spring pool, and direct booking at the official Siwa Palace website.",
+        headLang(ctx?.match ?? {}) === "ar"
+          ? "سيوة بالاس | واحة سيوة، مصر"
+          : "Siwa Palace Eco-Lodge | Siwa Oasis, Egypt",
+        headLang(ctx?.match ?? {}) === "ar"
+          ? "الموقع الرسمي لسيوة بالاس في واحة سيوة: 15 غرفة وحجز مباشر وأسعار واضحة شاملة الضريبة."
+          : "The official Siwa Palace website in Siwa Oasis: 15 rooms, direct booking and clear prices including tax.",
       ),
     ],
-    links: canonicalMetadata("/").links,
+    links: canonicalMetadata("/", headLang(ctx?.match ?? {})).links,
     scripts: [lodgingJsonLd()],
   }),
   component: HomePage,
@@ -216,7 +229,7 @@ function HomePage() {
                   <div className="aspect-[4/3] overflow-hidden rounded-2xl bg-secondary">
                     <img
                       src={galleryDisplayUrl(ownerWelcome)}
-                      alt={importedText(ownerWelcome.caption, lang)}
+                      alt={importedText(ownerWelcome.caption, lang) || c("home.introTitle")}
                       loading="lazy"
                       decoding="async"
                       fetchPriority="low"
@@ -474,7 +487,7 @@ function HomePage() {
                   >
                     <img
                       src={galleryDisplayUrl(img)}
-                      alt={importedText(img.caption, lang)}
+                      alt={importedText(img.caption, lang) || c("home.galleryTitle")}
                       loading="lazy"
                       decoding="async"
                       fetchPriority="low"
@@ -551,6 +564,8 @@ function HomePage() {
         </div>
       </section>
 
+      <HotelFactsSection />
+
       <GoogleReviews />
 
       {/* Closing */}
@@ -563,7 +578,7 @@ function HomePage() {
             src={galleryDisplayUrl(ownerHero)}
             srcSet={gallerySrcSet(ownerHero)}
             sizes="100vw"
-            alt={importedText(ownerHero.caption, lang)}
+            alt={importedText(ownerHero.caption, lang) || ui("Siwa Palace")}
             width={1600}
             height={900}
             loading="lazy"

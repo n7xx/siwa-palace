@@ -90,7 +90,10 @@ function toGalleryCategory(row: Record<string, unknown>): GalleryCategory {
 
 /** Public website content: published blocks/FAQs, visible gallery, display settings. */
 export async function fetchApiSiteData(): Promise<StoreData> {
-  const value = await apiJson<unknown>("/public/site");
+  return parseApiSiteData(await apiJson<unknown>("/public/site"));
+}
+
+export function parseApiSiteData(value: unknown): StoreData {
   if (!isRecord(value)) throw invalidResponse();
   const settingsRow = isRecord(value["settings"]) ? value["settings"] : null;
   const defaults = defaultApiSiteSettings();
@@ -228,6 +231,14 @@ function toRate(row: Record<string, unknown>): RatePlan {
  */
 export async function fetchApiBookingData(staff: boolean, admin = false): Promise<BookingData> {
   const value = await apiJson<unknown>("/public/rooms");
+  return parseApiBookingData(value, staff, admin);
+}
+
+async function parseApiBookingData(
+  value: unknown,
+  staff: boolean,
+  admin = false,
+): Promise<BookingData> {
   if (!isRecord(value)) throw invalidResponse();
   const categoryRows = rows(value, "categories");
   const categories = categoryRows.map(toCategory);
@@ -334,6 +345,56 @@ export async function fetchApiBookingData(staff: boolean, admin = false): Promis
         notes: "",
         assignedTo: null,
         source: "website",
+      });
+    }
+  }
+  return base;
+}
+
+/**
+ * SSR seed from /public/rooms: categories, rates, settings and room
+ * inventory counts only. Availability synthesis (365 nights) stays a
+ * client refresh so the first HTML is not bloated; the server still
+ * re-checks every quote and booking creation.
+ */
+export function parseApiPublicRoomsData(value: unknown): BookingData {
+  if (!isRecord(value)) throw invalidResponse();
+  const categoryRows = rows(value, "categories");
+  const categories = categoryRows.map(toCategory);
+  const ratePlans = categoryRows.flatMap((row) =>
+    Array.isArray(row["ratePlans"])
+      ? row["ratePlans"].map((plan) => {
+          if (!isRecord(plan)) throw invalidResponse();
+          return toRate(plan);
+        })
+      : [],
+  );
+  const base: BookingData = { ...emptyBookingData(), categories, ratePlans };
+  const bookingSettings = isRecord(value["bookingSettings"]) ? value["bookingSettings"] : null;
+  if (bookingSettings) {
+    base.settings = {
+      ...base.settings,
+      taxPercent: num(bookingSettings, "tax_percent"),
+      serviceFeeMinor: num(bookingSettings, "service_fee_minor"),
+      holdMinutes: num(bookingSettings, "hold_minutes") || base.settings.holdMinutes,
+      offlinePendingHoldHours:
+        num(bookingSettings, "offline_pending_hold_hours") || base.settings.offlinePendingHoldHours,
+      checkInTime: str(bookingSettings, "check_in_time") || base.settings.checkInTime,
+      checkOutTime: str(bookingSettings, "check_out_time") || base.settings.checkOutTime,
+      contactEmail: str(bookingSettings, "contact_email"),
+      contactPhone: str(bookingSettings, "contact_phone"),
+    };
+  }
+  for (const categoryRow of categoryRows) {
+    const categoryId = requiredStr(categoryRow, "id");
+    const inventory = Math.max(0, Math.floor(num(categoryRow, "inventory")));
+    for (let i = 0; i < inventory; i++) {
+      base.rooms.push({
+        id: `api-room-${categoryId}-${i}`,
+        categoryId,
+        label: "",
+        active: true,
+        status: "in_service",
       });
     }
   }
