@@ -157,10 +157,11 @@ before(async () => {
     "0050_support_guest_nationality.sql",
     "0051_reservation_calendar_color.sql",
     "0052_calendar_color_labels.sql",
+    "0053_booking_support_messages.sql",
   ]);
   const second = await runMigrations(built.pool);
   assert.deepEqual(second.applied, []);
-  assert.equal(second.alreadyApplied.length, 52);
+  assert.equal(second.alreadyApplied.length, 53);
   noCaptcha = buildApp(config, { pool: built.pool, mailer: async () => undefined });
 });
 
@@ -238,7 +239,15 @@ interface TestJson {
   facets: { actors: string[]; actions: string[]; entities: string[] };
   conversation: { id: string; status: string; customerEmail?: string } | null;
   conversations: Array<Record<string, unknown>>;
-  message: { id: string; seq: number; body: string; senderRole: string };
+  message: {
+    id: string;
+    seq: number;
+    body: string;
+    senderRole: string;
+    reservationId?: string | null;
+  };
+  accountLinked: boolean;
+  reference: string;
   conversationId: string;
   deleted: boolean;
   unreadCount: number;
@@ -421,7 +430,7 @@ test("health, readiness, default deny, origin guard", async () => {
   r = await req("GET", "/readyz", { origin: null });
   assert.equal(r.status, 200);
   assert.equal(r.json.postgresMajor, 18);
-  assert.equal(r.json.migrationsApplied, 52);
+  assert.equal(r.json.migrationsApplied, 53);
   assert.equal(typeof r.json.pool.total, "number");
   assert.equal(typeof r.json.pool.waiting, "number");
   const indexes = await built.pool.query<{ indexname: string }>(
@@ -2357,6 +2366,87 @@ test("support chat: verified customer, staff inbox, unread, permissions, rate li
     [null, null, null],
   );
   assert.ok(guestDeletedRow.rows[0].deleted_at);
+
+  // Booking message: staff start a thread from the reservation even
+  // though the guest never opened chat for this booking. The account is
+  // resolved by verified email when guest_user_id is missing.
+  await built.pool.query(
+    `INSERT INTO reservations (id, reference, category_id, rate_plan_id, check_in, check_out,
+       nights, rooms, adults, guest_name, guest_email, guest_user_id, status, price,
+       rate_plan_snapshot)
+     VALUES ('res-booking-msg', 'SP-BKMSG1', 'cat-active', 'plan-active', '2027-07-31',
+       '2027-08-03', 3, 1, 2, 'Booking Guest', 'chat-customer@siwa.test', NULL, 'cancelled',
+       '{"totalMinor":15390}', '{}')`,
+  );
+  r = await req("GET", "/api/admin/reservations/SP-BKMSG1/messages", {
+    cookie: staffCookie,
+    origin: null,
+  });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.accountLinked, true);
+  assert.equal(r.json.messages.length, 0);
+  const bookingRequestId = randomUUID();
+  r = await req("POST", "/api/admin/reservations/res-booking-msg/messages", {
+    cookie: staffCookie,
+    body: { body: "Sorry, those dates are unavailable.", clientRequestId: bookingRequestId },
+  });
+  assert.equal(r.status, 201);
+  assert.equal(r.json.message.reservationId, "res-booking-msg");
+  assert.equal(r.json.reference, "SP-BKMSG1");
+  r = await req("POST", "/api/admin/reservations/res-booking-msg/messages", {
+    cookie: staffCookie,
+    body: { body: "Sorry, those dates are unavailable.", clientRequestId: bookingRequestId },
+  });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.replay, true);
+  r = await req("GET", "/api/admin/reservations/SP-BKMSG1/messages", {
+    cookie: staffCookie,
+    origin: null,
+  });
+  assert.equal(r.json.messages.length, 1);
+  r = await req("GET", "/api/me/support-chat/unread-count", {
+    cookie: customerCookie,
+    origin: null,
+  });
+  assert.equal(r.json.unreadCount, 1);
+  r = await req("GET", "/api/me/support-chat", { cookie: customerCookie, origin: null });
+  assert.ok(
+    (r.json.messages as Array<{ body: string }>).some(
+      (m) => m.body === "Sorry, those dates are unavailable.",
+    ),
+  );
+  const bookingAudit = await built.pool.query(
+    `SELECT detail AS metadata FROM audit_events
+      WHERE action = 'support_chat.booking_message_sent'`,
+  );
+  assert.equal(bookingAudit.rows.length, 1);
+  assert.equal(bookingAudit.rows[0].metadata.reservationReference, "SP-BKMSG1");
+  // Customers cannot use the staff booking endpoint; unknown bookings 404;
+  // a guest with no verified account is a clear 422, never a silent drop.
+  r = await req("POST", "/api/admin/reservations/res-booking-msg/messages", {
+    cookie: customerCookie,
+    body: { body: "hi" },
+  });
+  assert.equal(r.status, 403);
+  r = await req("POST", "/api/admin/reservations/SP-NOPE99/messages", {
+    cookie: staffCookie,
+    body: { body: "hi" },
+  });
+  assert.equal(r.status, 404);
+  await built.pool.query(
+    `INSERT INTO reservations (id, reference, category_id, rate_plan_id, check_in, check_out,
+       nights, rooms, adults, guest_name, guest_email, guest_user_id, status, price,
+       rate_plan_snapshot)
+     VALUES ('res-no-account', 'SP-NOAC01', 'cat-active', 'plan-active', '2027-07-31',
+       '2027-08-03', 3, 1, 2, 'No Account', 'no-account@siwa.test', NULL, 'cancelled',
+       '{"totalMinor":15390}', '{}')`,
+  );
+  r = await req("POST", "/api/admin/reservations/res-no-account/messages", {
+    cookie: staffCookie,
+    body: { body: "hi" },
+  });
+  assert.equal(r.status, 422);
+  assert.equal(r.json.error, "guest_account_not_found");
 
   // Rate limit: 30 customer sends per 5 minutes, then 429.
   await signup("chat-flood@siwa.test");

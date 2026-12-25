@@ -69,6 +69,7 @@ import {
 import { useOpsCopy } from "@/lib/ops-copy";
 import { useReservationCopy } from "@/lib/booking/reservation-copy";
 import { ManualBookingModal } from "@/components/admin/ManualBookingModal";
+import { BookingMessagePanel } from "@/components/admin/BookingMessagePanel";
 import {
   ReservationCalendarGrid,
   type CalendarBookingPick,
@@ -1896,6 +1897,12 @@ function ReservationDetail({
         )}
       </dl>
       <p className="mt-3 text-xs text-muted-foreground">{cc("base")}</p>
+      <BookingMessagePanel
+        reservationId={res.id}
+        guestName={res.guest.name}
+        lang={lang}
+        canWrite={role.canWrite}
+      />
       <p className="mt-3 rounded-xl bg-secondary/40 px-4 py-3.5 text-sm leading-6 text-muted-foreground">
         {role.isAdmin ? o("customerDataAdminException") : o("customerDataReadOnly")}
       </p>

@@ -95,6 +95,7 @@ interface MessageRow {
   sender_user_id: string | null;
   sender_role: "customer" | "staff";
   body: string;
+  reservation_id?: string | null;
   created_at: Date;
 }
 
@@ -116,6 +117,7 @@ function publicMessage(row: MessageRow) {
     conversationId: row.conversation_id,
     senderRole: row.sender_role,
     body: row.body,
+    reservationId: row.reservation_id ?? null,
     createdAt: row.created_at,
   };
 }
@@ -162,7 +164,7 @@ async function listMessages(
   beforeSeq?: number,
 ): Promise<{ messages: ReturnType<typeof publicMessage>[]; hasMore: boolean }> {
   const rows = await db.query<MessageRow>(
-    `SELECT id, seq::text AS seq, conversation_id, sender_user_id, sender_role, body, created_at
+    `SELECT id, seq::text AS seq, conversation_id, sender_user_id, sender_role, body, reservation_id, created_at
        FROM support_messages
       WHERE conversation_id = $1 AND ($3::bigint IS NULL OR seq < $3)
       ORDER BY seq DESC LIMIT $2`,
@@ -192,17 +194,18 @@ async function insertMessage(
   senderRole: "customer" | "staff",
   body: string,
   clientRequestId?: string,
+  reservationId?: string,
 ): Promise<{ message: MessageRow; replay: boolean }> {
   if (clientRequestId) {
     const existing = identity
       ? await client.query<MessageRow>(
-          `SELECT id, seq::text AS seq, conversation_id, sender_user_id, sender_role, body, created_at
+          `SELECT id, seq::text AS seq, conversation_id, sender_user_id, sender_role, body, reservation_id, created_at
              FROM support_messages
             WHERE sender_user_id = $1 AND client_request_id = $2`,
           [identity.userId, clientRequestId],
         )
       : await client.query<MessageRow>(
-          `SELECT id, seq::text AS seq, conversation_id, sender_user_id, sender_role, body, created_at
+          `SELECT id, seq::text AS seq, conversation_id, sender_user_id, sender_role, body, reservation_id, created_at
              FROM support_messages
             WHERE conversation_id = $1 AND sender_user_id IS NULL AND client_request_id = $2`,
           [conversation.id, clientRequestId],
@@ -219,10 +222,17 @@ async function insertMessage(
   }
   const inserted = await client.query<MessageRow>(
     `INSERT INTO support_messages
-       (conversation_id, sender_user_id, sender_role, body, client_request_id)
-     VALUES ($1, $2, $3, $4, $5)
-     RETURNING id, seq::text AS seq, conversation_id, sender_user_id, sender_role, body, created_at`,
-    [conversation.id, identity?.userId ?? null, senderRole, body, clientRequestId ?? null],
+       (conversation_id, sender_user_id, sender_role, body, client_request_id, reservation_id)
+     VALUES ($1, $2, $3, $4, $5, $6)
+     RETURNING id, seq::text AS seq, conversation_id, sender_user_id, sender_role, body, reservation_id, created_at`,
+    [
+      conversation.id,
+      identity?.userId ?? null,
+      senderRole,
+      body,
+      clientRequestId ?? null,
+      reservationId ?? null,
+    ],
   );
   const message = inserted.rows[0] as MessageRow;
   await client.query(
@@ -579,6 +589,145 @@ export function registerSupportChatRoutes(app: FastifyInstance, ctx: RouteContex
   });
 
   // ---------- Staff / admin inbox ----------
+  // ---------- Booking guest message (staff starts the thread) ----------
+  // The dashboard had no way to message a guest who never opened support
+  // chat. Staff open the booking, write, and the message lands in the
+  // guest account support conversation tagged with the reservation.
+  interface BookingGuestRow {
+    id: string;
+    reference: string;
+    guest_name: string;
+    guest_email: string | null;
+    customer_user_id: string | null;
+  }
+  const findBookingGuest = async (
+    db: Pick<PoolClient, "query">,
+    idOrReference: string,
+  ): Promise<BookingGuestRow | null> => {
+    const found = await db.query<BookingGuestRow>(
+      `SELECT r.id, r.reference, r.guest_name, r.guest_email,
+              COALESCE(r.guest_user_id, u.id) AS customer_user_id
+         FROM reservations r
+         LEFT JOIN "user" u
+           ON r.guest_user_id IS NULL
+          AND r.guest_email IS NOT NULL
+          AND lower(u.email) = lower(r.guest_email)
+          AND u.email_verified = true
+        WHERE r.id = $1 OR r.reference = $1
+        LIMIT 1`,
+      [idOrReference],
+    );
+    return found.rows[0] ?? null;
+  };
+
+  app.get("/api/admin/reservations/:id/messages", async (req, reply) => {
+    const identity = await requireDashboardRead(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const { id } = req.params as { id: string };
+    const booking = await findBookingGuest(ctx.pool, id);
+    if (!booking) return deny(reply, 404, "reservation_not_found");
+    const rows = await ctx.pool.query<MessageRow>(
+      `SELECT id, seq::text AS seq, conversation_id, sender_user_id, sender_role, body,
+              reservation_id, created_at
+         FROM support_messages
+        WHERE reservation_id = $1
+        ORDER BY seq ASC LIMIT 200`,
+      [booking.id],
+    );
+    return {
+      reservationId: booking.id,
+      reference: booking.reference,
+      guestName: booking.guest_name,
+      guestEmail: booking.guest_email ?? "",
+      accountLinked: booking.customer_user_id !== null,
+      messages: rows.rows.map(publicMessage),
+    };
+  });
+
+  app.post("/api/admin/reservations/:id/messages", async (req, reply) => {
+    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const { id } = req.params as { id: string };
+    const parsed = supportMessageSchema.safeParse(req.body);
+    if (!parsed.success) return denyValidation(reply, 400, "invalid_support_message", parsed.error);
+    const [userAllowed, ipAllowed] = await Promise.all([
+      consumeRateLimit(ctx.pool, `support-chat:staff:${identity.userId}`, 120, 300),
+      consumeRateLimit(ctx.pool, `support-chat:staff-ip:${clientIp(req)}`, 120, 300),
+    ]);
+    if (!userAllowed || !ipAllowed) return deny(reply, 429, "rate_limited");
+    const client = await ctx.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const booking = await findBookingGuest(client, id);
+      if (!booking) {
+        await client.query("ROLLBACK");
+        return deny(reply, 404, "reservation_not_found");
+      }
+      if (!booking.customer_user_id) {
+        await client.query("ROLLBACK");
+        return deny(reply, 422, "guest_account_not_found");
+      }
+      if (booking.customer_user_id === identity.userId) {
+        await client.query("ROLLBACK");
+        return deny(reply, 403, "support_self_reply_forbidden");
+      }
+      await client.query(
+        `INSERT INTO support_conversations (customer_user_id) VALUES ($1)
+         ON CONFLICT (customer_user_id) WHERE customer_user_id IS NOT NULL AND deleted_at IS NULL
+         DO NOTHING`,
+        [booking.customer_user_id],
+      );
+      const found = await client.query<ConversationRow>(
+        `SELECT id, customer_user_id, status, last_message_at,
+                last_message_seq::text AS last_message_seq, created_at, updated_at
+           FROM support_conversations WHERE customer_user_id = $1 AND deleted_at IS NULL FOR UPDATE`,
+        [booking.customer_user_id],
+      );
+      const conversation = found.rows[0] as ConversationRow;
+      const { message, replay } = await insertMessage(
+        client,
+        conversation,
+        identity,
+        "staff",
+        parsed.data.body,
+        parsed.data.clientRequestId,
+        booking.id,
+      );
+      if (!replay) {
+        await emitEvent(
+          client,
+          "customer",
+          "support_chat",
+          "created",
+          conversation.id,
+          booking.customer_user_id,
+        );
+        await emitEvent(client, "staff", "support_inbox", "updated", conversation.id);
+        await audit(client, identity.userId, "support_chat.booking_message_sent", conversation.id, {
+          messageSeq: Number(message.seq),
+          reservationId: booking.id,
+          reservationReference: booking.reference,
+        });
+      }
+      await client.query("COMMIT");
+      return reply.code(replay ? 200 : 201).send({
+        message: publicMessage(message),
+        conversationId: conversation.id,
+        reservationId: booking.id,
+        reference: booking.reference,
+        replay,
+      });
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      if ((error as { statusCode?: number }).statusCode === 409) {
+        return deny(reply, 409, "client_request_id_reused");
+      }
+      throw error;
+    } finally {
+      client.release();
+    }
+  });
+
   app.get("/api/admin/support-chat/conversations", async (req, reply) => {
     const identity = await requireDashboardRead(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;

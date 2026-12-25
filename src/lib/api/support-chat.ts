@@ -284,3 +284,42 @@ export async function apiDeleteSupportConversation(conversationId: string): Prom
     { method: "DELETE" },
   );
 }
+
+export interface ApiBookingMessageThread {
+  reservationId: string;
+  reference: string;
+  guestName: string;
+  guestEmail: string;
+  accountLinked: boolean;
+  messages: ApiSupportMessage[];
+}
+
+export async function apiGetBookingMessages(
+  reservationId: string,
+): Promise<ApiBookingMessageThread> {
+  const value = await apiJson<unknown>(
+    `/admin/reservations/${encodeURIComponent(reservationId)}/messages`,
+  );
+  if (!isApiRecord(value) || !Array.isArray(value["messages"])) throw invalidApiResponse();
+  return {
+    reservationId: requireApiString(value, "reservationId"),
+    reference: requireApiString(value, "reference"),
+    guestName: optionalApiString(value, "guestName"),
+    guestEmail: optionalApiString(value, "guestEmail"),
+    accountLinked: value["accountLinked"] === true,
+    messages: value["messages"].map(parseMessage),
+  };
+}
+
+export async function apiSendBookingMessage(
+  reservationId: string,
+  body: string,
+  clientRequestId: string,
+): Promise<ApiSupportMessage> {
+  const value = await apiJson<unknown>(
+    `/admin/reservations/${encodeURIComponent(reservationId)}/messages`,
+    { json: { body, clientRequestId } },
+  );
+  if (!isApiRecord(value)) throw invalidApiResponse();
+  return parseMessage(value["message"]);
+}
