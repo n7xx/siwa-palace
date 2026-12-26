@@ -25,7 +25,7 @@ import { HotelFactsSection } from "@/components/HotelFactsSection";
 import { ArrowDown, ArrowUpRight, MapPin, Sun, HeartHandshake, Backpack } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PropertyOverview, ListedRoomCard } from "@/components/BookingProperty";
-import { importedText, useListingCopy } from "@/lib/booking-listing-copy";
+import { importedText, photoCaptionText, useListingCopy } from "@/lib/booking-listing-copy";
 import { listedRoom } from "@/lib/booking-listing";
 import heroDesktop from "@/assets/hero-aerial-desktop.webp";
 import heroMobile from "@/assets/hero-aerial-mobile.webp";
@@ -231,7 +231,7 @@ function HomePage() {
                   <div className="aspect-[4/3] overflow-hidden rounded-2xl bg-secondary">
                     <img
                       src={galleryDisplayUrl(ownerWelcome)}
-                      alt={importedText(ownerWelcome.caption, lang) || c("home.introTitle")}
+                      alt={photoCaptionText(ownerWelcome.caption, lang, c("home.introTitle"))}
                       loading="lazy"
                       decoding="async"
                       fetchPriority="low"
@@ -239,7 +239,7 @@ function HomePage() {
                     />
                   </div>
                   <figcaption className="mt-3 flex items-center gap-2 text-xs leading-relaxed text-muted-foreground">
-                    {importedText(ownerWelcome.caption, lang)}
+                    {photoCaptionText(ownerWelcome.caption, lang, c("home.introTitle"))}
                   </figcaption>
                 </figure>
               ) : (
@@ -378,7 +378,7 @@ function HomePage() {
             src={galleryDisplayUrl(dunesPhoto)}
             srcSet={gallerySrcSet(dunesPhoto)}
             sizes="100vw"
-            alt={importedText(dunesPhoto.caption, lang) || c("place.dunes")}
+            alt={photoCaptionText(dunesPhoto.caption, lang, c("place.dunes"))}
             loading="lazy"
             decoding="async"
             fetchPriority="low"
@@ -492,11 +492,11 @@ function HomePage() {
                     to="/gallery"
                     search={langSearch(lang)}
                     className="impression-image group relative overflow-hidden rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-copper"
-                    aria-label={`${importedText(img.caption, lang)} — ${l("allPhotos")}`}
+                    aria-label={`${photoCaptionText(img.caption, lang, c("home.galleryTitle"))} - ${l("allPhotos")}`}
                   >
                     <img
                       src={galleryDisplayUrl(img)}
-                      alt={importedText(img.caption, lang) || c("home.galleryTitle")}
+                      alt={photoCaptionText(img.caption, lang, c("home.galleryTitle"))}
                       loading="lazy"
                       decoding="async"
                       fetchPriority="low"
@@ -504,7 +504,7 @@ function HomePage() {
                     />
                     <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-ink/85 via-ink/35 to-transparent px-4 pb-4 pt-12 text-ink-foreground">
                       <span className="text-sm font-medium leading-snug">
-                        {importedText(img.caption, lang)}
+                        {photoCaptionText(img.caption, lang, c("home.galleryTitle"))}
                       </span>
                       <span className="grid size-9 shrink-0 place-items-center rounded-full bg-ink/60"></span>
                     </span>
@@ -587,7 +587,7 @@ function HomePage() {
             src={galleryDisplayUrl(ownerHero)}
             srcSet={gallerySrcSet(ownerHero)}
             sizes="100vw"
-            alt={importedText(ownerHero.caption, lang) || ui("Siwa Palace")}
+            alt={photoCaptionText(ownerHero.caption, lang, ui("Siwa Palace"))}
             width={1600}
             height={900}
             loading="lazy"
