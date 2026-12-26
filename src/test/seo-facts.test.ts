@@ -8,6 +8,8 @@ import {
 } from "@/lib/social-metadata";
 import { Route as RoomRoute } from "@/routes/rooms.$roomId";
 import { Route as AboutRoute } from "@/routes/about";
+import { Route as FaqRoute } from "@/routes/faq";
+import { lodgingJsonLd } from "@/lib/social-metadata";
 import { factsFaq, factsText, ROOM_TYPE_FACTS } from "@/lib/seo-facts";
 
 describe("SEO AEO verified facts", () => {
@@ -114,7 +116,40 @@ describe("SEO AEO verified facts", () => {
     )?.text();
     expect(robots).toContain("User-agent: bingbot\nAllow: /");
     expect(robots).toContain("User-agent: adidxbot\nAllow: /");
+    expect(robots).toContain("User-agent: OAI-SearchBot\nAllow: /");
+    expect(robots).toContain("User-agent: PerplexityBot\nAllow: /");
     expect(robots).toContain("Disallow: /admin");
     expect(robots).toContain("Sitemap: https://siwapalace.com/sitemap.xml");
+  });
+  it("answers why to book direct and exposes parseable hotel schema", () => {
+    expect(factsText("en").directWhy).toContain("official website");
+    expect(factsText("ar").directWhy).toContain("الموقع الرسمي");
+    expect(
+      factsFaq("ar")
+        .map((entry) => entry.question)
+        .join(" "),
+    ).toContain("الموقع الرسمي");
+    const schema = lodgingJsonLd().children;
+    expect(schema).toContain('"priceRange":"$39.90-$62.70"');
+    expect(schema).toContain('"checkinTime":"14:00"');
+    expect(schema).toContain('"checkoutTime":"12:00"');
+  });
+
+  it("publishes Arabic FAQ metadata and breadcrumb in SSR", () => {
+    const head = (
+      FaqRoute as unknown as {
+        options: {
+          head: (ctx: unknown) => {
+            meta: { title?: string; name?: string; property?: string; content?: string }[];
+            scripts: { children: string }[];
+          };
+        };
+      }
+    ).options.head({ match: { search: { lang: "ar" } } });
+    expect(head.meta.find((entry) => entry.name === "description")?.content).toContain("العربون");
+    expect(head.meta.find((entry) => entry.property === "og:title")?.content).toContain(
+      "سيوة بالاس",
+    );
+    expect(head.scripts.map((entry) => entry.children).join(" ")).toContain("الأسئلة الشائعة");
   });
 });

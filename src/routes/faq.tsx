@@ -18,6 +18,7 @@ import { importedText } from "@/lib/booking-listing-copy";
 import { FaqGroup } from "@/components/FaqGroup";
 import { galleryDisplayUrl, resolveMedia, MEDIA_SLOTS } from "@/lib/media";
 import { factsFaq } from "@/lib/seo-facts";
+import { langSearch } from "@/lib/lang-search";
 
 export const Route = createFileRoute("/faq")({
   head: (ctx) => ({
@@ -33,16 +34,22 @@ export const Route = createFileRoute("/faq")({
       {
         name: "description",
         content:
-          "Answers about booking, payment, managing a reservation and current rooms and prices at Siwa Palace.",
+          headLang(ctx?.match ?? {}) === "ar"
+            ? "إجابات عن حجز سيوة بالاس المباشر والعربون والمتبقي والغرف والأسعار شاملة الضريبة ومواعيد الوصول والمغادرة."
+            : "Answers about direct booking, deposits, remaining balances, rooms, tax-inclusive prices, check-in and check-out at Siwa Palace.",
       },
       ...pageSocialMetadata(
-        "Frequently asked questions — Siwa Palace",
-        "Planning a stay at Siwa Palace in Siwa Oasis.",
+        headLang(ctx?.match ?? {}) === "ar"
+          ? "أسئلة سيوة بالاس: الحجز والغرف والأسعار"
+          : "Siwa Palace FAQ: Booking, Rooms & Prices",
+        headLang(ctx?.match ?? {}) === "ar"
+          ? "إجابات عن الحجز المباشر والعربون والغرف والأسعار في سيوة بالاس بواحة سيوة."
+          : "Answers about direct booking, deposits, rooms and prices at Siwa Palace in Siwa Oasis.",
       ),
     ],
     links: canonicalMetadata("/faq", headLang(ctx?.match ?? {})).links,
     scripts: [
-      breadcrumbJsonLd("/faq", "FAQ"),
+      breadcrumbJsonLd("/faq", headLang(ctx?.match ?? {}) === "ar" ? "الأسئلة الشائعة" : "FAQ"),
       jsonLdScript({
         "@context": "https://schema.org",
         "@type": "FAQPage",
@@ -162,6 +169,7 @@ function FaqPage() {
 
 function FaqHelp() {
   const c = useCopy();
+  const { lang } = useI18n();
   return (
     <div>
       <div className="flex items-center gap-3">
@@ -175,7 +183,7 @@ function FaqHelp() {
           variant="hospitality"
           className="h-auto min-h-12 justify-between whitespace-normal px-5 py-3"
         >
-          <Link to="/book">
+          <Link to="/book" search={langSearch(lang)}>
             {c("nav.enquire")}
             <ArrowUpRight className="shrink-0 rtl:-scale-x-100" aria-hidden />
           </Link>
@@ -185,7 +193,7 @@ function FaqHelp() {
           variant="ghost"
           className="h-auto min-h-11 whitespace-normal text-muted-foreground"
         >
-          <Link to="/contact">
+          <Link to="/contact" search={langSearch(lang)}>
             {c("nav.contact")}
             <ArrowUpRight className="shrink-0 rtl:-scale-x-100" aria-hidden />
           </Link>

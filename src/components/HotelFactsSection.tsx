@@ -35,7 +35,25 @@ export function HotelFactsSection() {
         ))}
       </ul>
       <p className="mt-6 max-w-3xl leading-relaxed text-foreground/80">{text.booking}</p>
+      <p className="mt-3 max-w-3xl leading-relaxed text-foreground/80">{text.directWhy}</p>
       <p className="mt-3 max-w-3xl leading-relaxed text-foreground/80">{text.rating}</p>
+      <nav
+        aria-label={lang === "ar" ? "روابط الحجز المباشر" : "Direct booking links"}
+        className="mt-6 flex flex-wrap gap-x-6 gap-y-3 font-medium"
+      >
+        <Link to="/book" search={langSearch(lang)} className="hover:text-copper">
+          {lang === "ar" ? "احجز مباشرة من الموقع الرسمي" : "Book direct on the official website"}
+        </Link>
+        <Link to="/rooms" search={langSearch(lang)} className="hover:text-copper">
+          {lang === "ar" ? "شوف الغرف والأسعار" : "See rooms and prices"}
+        </Link>
+        <Link to="/faq" search={langSearch(lang)} className="hover:text-copper">
+          {lang === "ar" ? "أسئلة الحجز والعربون" : "Booking and deposit questions"}
+        </Link>
+        <Link to="/destination" search={langSearch(lang)} className="hover:text-copper">
+          {lang === "ar" ? "دليل واحة سيوة" : "Siwa Oasis guide"}
+        </Link>
+      </nav>
     </section>
   );
 }
