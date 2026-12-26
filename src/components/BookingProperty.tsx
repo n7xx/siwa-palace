@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { ArrowUpRight, MapPin, Expand } from "lucide-react";
 import { Button } from "./ui/button";
 import { useStore } from "@/lib/store-context";
+import { langSearch } from "@/lib/lang-search";
 import { useI18n } from "@/lib/i18n";
 import { useCopy } from "@/lib/site-copy";
 import { importedText, useListingCopy, type ListingCopyKey } from "@/lib/booking-listing-copy";
@@ -20,6 +21,7 @@ const sectionLinks: { key: ListingCopyKey; hash: string }[] = [
 ];
 
 function PropertySectionNav() {
+  const { lang } = useI18n();
   const l = useListingCopy();
   const c = useCopy();
   const [active, setActive] = useState("property-overview");
@@ -61,7 +63,7 @@ function PropertySectionNav() {
           ))}
         </div>
         <Button asChild variant="link" className="hidden shrink-0 px-0 sm:inline-flex">
-          <Link to="/book">
+          <Link to="/book" search={langSearch(lang)}>
             {c("nav.enquire")}
             <ArrowUpRight aria-hidden className="rtl:-scale-x-100" />
           </Link>
@@ -112,12 +114,13 @@ export function PropertyOverview() {
                 <Link
                   key={photo.id}
                   to="/gallery"
+                  search={langSearch(lang)}
                   aria-label={l("allPhotos")}
                   className={`group relative overflow-hidden rounded-2xl bg-secondary ${i === 0 ? "col-span-2 row-span-2" : ""}`}
                 >
                   <img
                     src={galleryDisplayUrl(photo)}
-                    alt={importedText(photo.caption, lang)}
+                    alt={importedText(photo.caption, lang) || l("name")}
                     loading="lazy"
                     className="h-full w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-105"
                   />
@@ -149,7 +152,7 @@ export function PropertyOverview() {
                 variant="hospitality"
                 className="mt-6 h-auto min-h-12 justify-between whitespace-normal px-5 py-3"
               >
-                <Link to="/book">
+                <Link to="/book" search={langSearch(lang)}>
                   {c("nav.enquire")}
                   <ArrowUpRight className="shrink-0 rtl:-scale-x-100" aria-hidden />
                 </Link>
@@ -177,6 +180,7 @@ export function ListedRoomCard({ room }: { room: Room }) {
       <RoomPhotoLink
         to="/rooms/$roomId"
         params={{ roomId: room.id }}
+        search={langSearch(lang)}
         className="group relative block min-w-0 overflow-hidden bg-secondary"
         name={importedText(room.name, lang)}
         hasRealPhoto={!!url}
@@ -184,7 +188,7 @@ export function ListedRoomCard({ room }: { room: Room }) {
         {url ? (
           <img
             src={url}
-            alt={importedText(room.name, lang)}
+            alt={importedText(room.name, lang) || l(spec.key)}
             loading="lazy"
             className="aspect-[4/3] w-full object-cover transition-transform duration-700 motion-safe:group-hover:scale-[1.03]"
           />
@@ -202,6 +206,7 @@ export function ListedRoomCard({ room }: { room: Room }) {
           <Link
             to="/rooms/$roomId"
             params={{ roomId: room.id }}
+            search={langSearch(lang)}
             className="transition-colors hover:text-copper"
           >
             {importedText(room.name, lang)}
@@ -251,7 +256,10 @@ export function ListedRoomCard({ room }: { room: Room }) {
             >
               <Link
                 to="/book"
-                search={{ roomId: room.id }}
+                search={(prev: Record<string, unknown>) => ({
+                  ...langSearch(lang)(prev),
+                  roomId: room.id,
+                })}
                 aria-label={`${c("stay.request")}: ${importedText(room.name, lang)}`}
               >
                 {c("stay.request")}
@@ -266,6 +274,7 @@ export function ListedRoomCard({ room }: { room: Room }) {
               <Link
                 to="/rooms/$roomId"
                 params={{ roomId: room.id }}
+                search={langSearch(lang)}
                 aria-label={`${c("stay.details")}: ${importedText(room.name, lang)}`}
               >
                 {c("stay.details")}

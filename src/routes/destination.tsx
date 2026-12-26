@@ -54,21 +54,35 @@ export const Route = createFileRoute("/destination")({
     meta: [
       ...brandImageMetadata(headLang(ctx?.match ?? {})),
       ...canonicalMetadata("/destination", headLang(ctx?.match ?? {})).meta,
-      { title: "Siwa Oasis Guide | Salt Lakes & Shali" },
+      {
+        title:
+          headLang(ctx?.match ?? {}) === "ar"
+            ? "دليل واحة سيوة | بحيرات الملح وشالي"
+            : "Siwa Oasis Guide | Salt Lakes & Shali",
+      },
       {
         name: "description",
         content:
-          "A researched guide to twelve Siwa Oasis sights, from Shali and the Oracle to salt lakes, Cleopatra Spring and the Great Sand Sea, with sources.",
+          headLang(ctx?.match ?? {}) === "ar"
+            ? "دليل موثق لاثني عشر معلما في واحة سيوة، من شالي ومعبد الوحي إلى بحيرات الملح وعين كليوباترا وبحر الرمال العظيم، مع المصادر."
+            : "A researched guide to twelve Siwa Oasis sights, from Shali and the Oracle to salt lakes, Cleopatra Spring and the Great Sand Sea, with sources.",
       },
       ...pageSocialMetadata(
-        "Siwa Oasis — Twelve places to explore | Siwa Palace",
-        "History, lakes and springs, desert adventures and Siwan heritage: cited research and practical advice for your visit.",
+        headLang(ctx?.match ?? {}) === "ar"
+          ? "واحة سيوة: اثنا عشر مكانا للاكتشاف | سيوة بالاس"
+          : "Siwa Oasis — Twelve places to explore | Siwa Palace",
+        headLang(ctx?.match ?? {}) === "ar"
+          ? "تاريخ وبحيرات وعيون ومغامرات صحراوية وتراث سيوي: بحث موثق ونصائح عملية لزيارتك."
+          : "History, lakes and springs, desert adventures and Siwan heritage: cited research and practical advice for your visit.",
         "article",
       ),
     ],
     links: canonicalMetadata("/destination", headLang(ctx?.match ?? {})).links,
     scripts: [
-      breadcrumbJsonLd("/destination", "Siwa Oasis guide"),
+      breadcrumbJsonLd(
+        "/destination",
+        headLang(ctx?.match ?? {}) === "ar" ? "دليل واحة سيوة" : "Siwa Oasis guide",
+      ),
       destinationJsonLd([
         { id: "shali", name: "Shali Fortress" },
         { id: "oracle", name: "Temple of the Oracle" },

@@ -57,19 +57,32 @@ export const Route = createFileRoute("/book/")({
     meta: [
       ...brandImageMetadata(headLang(ctx?.match ?? {})),
       ...canonicalMetadata("/book", headLang(ctx?.match ?? {})).meta,
-      { title: "Book Siwa Palace | Hotel Booking in Siwa Oasis" },
+      {
+        title:
+          headLang(ctx?.match ?? {}) === "ar"
+            ? "احجز سيوة بالاس | حجز فندق في واحة سيوة"
+            : "Book Siwa Palace | Hotel Booking in Siwa Oasis",
+      },
       {
         name: "description",
         content:
-          "See rooms, prices and availability currently published by Siwa Palace in Siwa Oasis and submit a reservation.",
+          headLang(ctx?.match ?? {}) === "ar"
+            ? "شوف الغرف والأسعار والتوفر المنشور حاليا في سيوة بالاس بواحة سيوة وابعت طلب الحجز مباشرة."
+            : "See rooms, prices and availability currently published by Siwa Palace in Siwa Oasis and submit a reservation.",
       },
       ...pageSocialMetadata(
-        "Book Siwa Palace | Hotel Booking in Siwa Oasis",
-        "Book a stay at Siwa Palace in Siwa Oasis.",
+        headLang(ctx?.match ?? {}) === "ar"
+          ? "احجز سيوة بالاس | واحة سيوة"
+          : "Book Siwa Palace | Hotel Booking in Siwa Oasis",
+        headLang(ctx?.match ?? {}) === "ar"
+          ? "احجز إقامتك مباشرة في سيوة بالاس بواحة سيوة."
+          : "Book a stay at Siwa Palace in Siwa Oasis.",
       ),
     ],
     links: canonicalMetadata("/book", headLang(ctx?.match ?? {})).links,
-    scripts: [breadcrumbJsonLd("/book", "Book a stay")],
+    scripts: [
+      breadcrumbJsonLd("/book", headLang(ctx?.match ?? {}) === "ar" ? "احجز إقامة" : "Book a stay"),
+    ],
   }),
   component: BookPage,
 });

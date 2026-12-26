@@ -281,6 +281,7 @@ function llmsBody(origin: string): string {
     ...ROOM_TYPE_FACTS.map((room) => `- ${en.roomLine(room)}`),
     `- ${en.booking}`,
     `- ${en.rating}`,
+    `- Check-in from 14:00 and check-out until 12:00 noon.`,
     `- Official direct booking: ${origin}/book`,
     "",
     "## حقائق مؤكدة",
@@ -289,6 +290,7 @@ function llmsBody(origin: string): string {
     ...ROOM_TYPE_FACTS.map((room) => `- ${ar.roomLine(room)}`),
     `- ${ar.booking}`,
     `- ${ar.rating}`,
+    `- تسجيل الوصول من 14:00 وتسجيل المغادرة حتى 12:00 ظهرا.`,
     `- الحجز المباشر الرسمي: ${origin}/book?lang=ar`,
     "",
     "## Key pages",
@@ -306,6 +308,8 @@ function llmsBody(origin: string): string {
     `- [About](${origin}/about): About the lodge and its setting in Siwa Oasis.`,
     `- [Gallery](${origin}/gallery): Owner photographs of Siwa Palace, its rooms and Siwa Oasis.`,
     `- [FAQ](${origin}/faq): Booking, payment, managing a reservation, and current rooms and prices.`,
+    `- [Arabic FAQ](${origin}/faq?lang=ar): أسئلة الحجز والدفع والغرف والأسعار بالعربية.`,
+    `- [Arabic book](${origin}/book?lang=ar): الحجز المباشر بالعربية.`,
     `- [Contact](${origin}/contact): Contact form and linked social pages.`,
     `- [Privacy Policy](${origin}/privacy): How account, booking, and contact information is handled.`,
     `- [Terms of Stay](${origin}/terms): Reservation, confirmation, payment, and cancellation terms.`,
@@ -350,18 +354,20 @@ export function crawlerResponse(
     const body = !indexable
       ? "User-agent: *\nDisallow: /\n"
       : [
-          "User-agent: *",
-          "Allow: /",
-          "Disallow: /api",
-          "Disallow: /admin",
-          "Disallow: /account",
-          "Disallow: /auth",
-          "Disallow: /book/checkout",
-          "Disallow: /book/room/",
-          "Disallow: /book/confirmation",
-          "Disallow: /manage",
-          "Disallow: /reset-password",
-          "",
+          ...["*", "bingbot", "adidxbot"].flatMap((agent) => [
+            `User-agent: ${agent}`,
+            "Allow: /",
+            "Disallow: /api",
+            "Disallow: /admin",
+            "Disallow: /account",
+            "Disallow: /auth",
+            "Disallow: /book/checkout",
+            "Disallow: /book/room/",
+            "Disallow: /book/confirmation",
+            "Disallow: /manage",
+            "Disallow: /reset-password",
+            "",
+          ]),
           `Sitemap: ${origin}/sitemap.xml`,
           "",
         ].join("\n");
@@ -423,9 +429,17 @@ export function crawlerResponse(
           return `    <xhtml:link rel="alternate" hreflang="${hreflang}" href="${href}"/>`;
         })
         .join("\n");
+      const roomFact = ROOM_TYPE_FACTS.find((room) => room.path === path);
+      const imageTitle = roomFact
+        ? `${roomFact.nameEn} at Siwa Palace, Siwa Oasis`
+        : path === "/gallery"
+          ? "Siwa Palace hotel, rooms and Siwa Oasis photographs"
+          : path === "/rooms"
+            ? "Siwa Palace rooms in Siwa Oasis, Egypt"
+            : "Siwa Palace in Siwa Oasis, Egypt";
       const image =
         path === "/" || path === "/gallery" || path.startsWith("/rooms")
-          ? `\n    <image:image><image:loc>${origin}/og-share-v3.jpg</image:loc><image:title>Siwa Palace in Siwa Oasis, Egypt</image:title></image:image>`
+          ? `\n    <image:image><image:loc>${origin}/og-share-v3.jpg</image:loc><image:title>${imageTitle}</image:title></image:image>`
           : "";
       return languages.map((lang) => {
         const loc = lang === "en" ? `${origin}${path}` : `${origin}${path}?lang=${lang}`;

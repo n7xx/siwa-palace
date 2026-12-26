@@ -16,19 +16,35 @@ export const Route = createFileRoute("/image-sources")({
     meta: [
       ...brandImageMetadata(headLang(ctx?.match ?? {})),
       ...canonicalMetadata("/image-sources", headLang(ctx?.match ?? {})).meta,
-      { title: "Image sources — Siwa Palace" },
+      {
+        title:
+          headLang(ctx?.match ?? {}) === "ar"
+            ? "مصادر الصور | سيوة بالاس"
+            : "Image sources — Siwa Palace",
+      },
       {
         name: "description",
         content:
-          "Property photography on siwapalace.com is owner-curated media. Licensed Siwa heritage photography is credited here.",
+          headLang(ctx?.match ?? {}) === "ar"
+            ? "صور الفندق على siwapalace.com من اختيار المالك، وصور تراث سيوة المرخصة منسوبة لمصادرها هنا."
+            : "Property photography on siwapalace.com is owner-curated media. Licensed Siwa heritage photography is credited here.",
       },
       ...pageSocialMetadata(
-        "Image sources — Siwa Palace",
-        "Owner-curated property photography and credited Siwa heritage photography.",
+        headLang(ctx?.match ?? {}) === "ar"
+          ? "مصادر الصور | سيوة بالاس"
+          : "Image sources — Siwa Palace",
+        headLang(ctx?.match ?? {}) === "ar"
+          ? "صور فندق من اختيار المالك وصور تراث سيوة منسوبة لمصادرها."
+          : "Owner-curated property photography and credited Siwa heritage photography.",
       ),
     ],
     links: canonicalMetadata("/image-sources", headLang(ctx?.match ?? {})).links,
-    scripts: [breadcrumbJsonLd("/image-sources", "Image sources")],
+    scripts: [
+      breadcrumbJsonLd(
+        "/image-sources",
+        headLang(ctx?.match ?? {}) === "ar" ? "مصادر الصور" : "Image sources",
+      ),
+    ],
   }),
   component: ImageSourcesPage,
 });

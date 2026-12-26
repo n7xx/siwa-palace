@@ -1,11 +1,14 @@
 import { Link } from "@tanstack/react-router";
 import type { ComponentType, ReactNode } from "react";
 import { useCopy } from "@/lib/site-copy";
+import { useI18n } from "@/lib/i18n";
+import { langSearch } from "@/lib/lang-search";
 
 type RoomPhotoLinkProps = {
   to: string;
   params?: Record<string, string>;
-  search?: Record<string, string | number>;
+  search?:
+    Record<string, string | number> | ((prev: Record<string, unknown>) => Record<string, unknown>);
   className?: string;
   /** Localized room or category name. */
   name: string;
@@ -35,11 +38,12 @@ export function RoomPhotoLink({
   children,
 }: RoomPhotoLinkProps) {
   const c = useCopy();
+  const { lang } = useI18n();
   return (
     <RouterLink
       to={to}
       params={params}
-      search={search}
+      search={search ?? langSearch(lang)}
       className={className}
       aria-label={hasRealPhoto ? name : `${name} — ${c("room.photoBadge")}`}
     >

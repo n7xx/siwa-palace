@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useI18n } from "@/lib/i18n";
 import { factsText, ROOM_TYPE_FACTS } from "@/lib/seo-facts";
+import { langSearch } from "@/lib/lang-search";
 
 /**
  * Verified facts rendered as plain visible text in the first HTML, in
@@ -22,6 +23,7 @@ export function HotelFactsSection() {
             <Link
               to="/rooms/$roomId"
               params={{ roomId: `preference-${room.slug}` }}
+              search={langSearch(lang)}
               className="font-display text-2xl hover:text-copper"
             >
               {lang === "ar" ? room.nameAr : room.nameEn}

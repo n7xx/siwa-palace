@@ -137,7 +137,7 @@ function FaqPage() {
                 <div className="mb-7 overflow-hidden rounded-2xl">
                   <img
                     src={galleryDisplayUrl(photo)}
-                    alt={importedText(photo.caption, lang)}
+                    alt={importedText(photo.caption, lang) || c("faq.title")}
                     loading="lazy"
                     className="aspect-[16/9] w-full object-cover"
                   />

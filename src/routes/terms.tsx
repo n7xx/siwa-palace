@@ -13,19 +13,33 @@ export const Route = createFileRoute("/terms")({
     meta: [
       ...brandImageMetadata(headLang(ctx?.match ?? {})),
       ...canonicalMetadata("/terms", headLang(ctx?.match ?? {})).meta,
-      { title: "Terms of Stay | Siwa Palace Ecolodges Houses" },
+      {
+        title:
+          headLang(ctx?.match ?? {}) === "ar"
+            ? "شروط الإقامة | سيوة بالاس"
+            : "Terms of Stay | Siwa Palace Ecolodges Houses",
+      },
       {
         name: "description",
         content:
-          "Terms for reservations, confirmation, payment and cancellation for a stay at Siwa Palace Ecolodges Houses in Siwa Oasis, Egypt.",
+          headLang(ctx?.match ?? {}) === "ar"
+            ? "شروط الحجز والتأكيد والدفع والإلغاء للإقامة في سيوة بالاس بواحة سيوة، مصر."
+            : "Terms for reservations, confirmation, payment and cancellation for a stay at Siwa Palace Ecolodges Houses in Siwa Oasis, Egypt.",
       },
       ...pageSocialMetadata(
-        "Terms of Stay",
-        "Terms for reservations, confirmation, payment and cancellation for a stay at Siwa Palace Ecolodges Houses in Siwa Oasis, Egypt.",
+        headLang(ctx?.match ?? {}) === "ar" ? "شروط الإقامة" : "Terms of Stay",
+        headLang(ctx?.match ?? {}) === "ar"
+          ? "شروط الحجز والتأكيد والدفع والإلغاء في سيوة بالاس."
+          : "Terms for reservations, confirmation, payment and cancellation for a stay at Siwa Palace Ecolodges Houses in Siwa Oasis, Egypt.",
       ),
     ],
     links: canonicalMetadata("/terms", headLang(ctx?.match ?? {})).links,
-    scripts: [breadcrumbJsonLd("/terms", "Terms of Stay")],
+    scripts: [
+      breadcrumbJsonLd(
+        "/terms",
+        headLang(ctx?.match ?? {}) === "ar" ? "شروط الإقامة" : "Terms of Stay",
+      ),
+    ],
   }),
   component: () => <LegalPage kind="terms" />,
 });

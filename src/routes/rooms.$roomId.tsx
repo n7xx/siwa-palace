@@ -4,10 +4,11 @@ import {
   breadcrumbJsonLd,
   canonicalMetadata,
   pageSocialMetadata,
+  roomTypeJsonLd,
 } from "@/lib/social-metadata";
 import { useInterfaceCopy } from "@/lib/interface-copy";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { PageShell } from "@/components/SiteChrome";
+import { langSearch, PageShell } from "@/components/SiteChrome";
 import { useCopy } from "@/lib/site-copy";
 import { useStore } from "@/lib/store-context";
 import { useI18n, pick } from "@/lib/i18n";
@@ -16,6 +17,7 @@ import { RoomPhotoGallery } from "@/components/RoomPhotoGallery";
 import { RoomPriceSummary } from "@/components/RoomPriceSummary";
 import type { PhysicalRoomDetails } from "@/lib/types";
 import { roomPreferenceCategory } from "@/lib/room-reference-media";
+import { factsText, ROOM_TYPE_FACTS } from "@/lib/seo-facts";
 import {
   RoomTypeAvailability,
   RoomAvailabilityCalendar,
@@ -29,39 +31,58 @@ import {
 } from "@/lib/booking-listing-copy";
 
 export const Route = createFileRoute("/rooms/$roomId")({
-  head: ({ params, match } = { params: { roomId: "" }, match: undefined } as never) => ({
-    meta: [
-      ...brandImageMetadata(headLang(match ?? {})),
-      ...canonicalMetadata(`/rooms/${params.roomId}`, headLang(match ?? {})).meta,
-      // Physical-room UUID pages are thin duplicates of their room
-      // type; only the type pages are indexable.
-      ...(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(params.roomId)
-        ? [{ name: "robots", content: "noindex, follow" }]
-        : []),
-      {
-        title: `${listedRoom(params.roomId) ? listingRecord(listedRoom(params.roomId)?.key ?? "rooms").en : "Room"} — Siwa Palace, Siwa Oasis`,
-      },
-      {
-        name: "description",
-        content: listedRoom(params.roomId)
-          ? listingRecord(listedRoom(params.roomId)?.description ?? "roomNote").en
-          : "Room details at Siwa Palace. Confirm availability and rates with the hotel.",
-      },
-      ...pageSocialMetadata(
-        `${listedRoom(params.roomId) ? listingRecord(listedRoom(params.roomId)?.key ?? "rooms").en : "Room"} — Siwa Palace`,
-        listedRoom(params.roomId)
-          ? listingRecord(listedRoom(params.roomId)?.description ?? "roomNote").en
-          : "Room details at Siwa Palace, Siwa Oasis.",
-      ),
-    ],
-    links: canonicalMetadata(`/rooms/${params.roomId}`, headLang(match ?? {})).links,
-    scripts: [
-      breadcrumbJsonLd(`/rooms/${params.roomId}`, "Room", {
-        path: "/rooms",
-        name: "Rooms",
-      }),
-    ],
-  }),
+  head: ({ params, match } = { params: { roomId: "" }, match: undefined } as never) => {
+    const lang = headLang(match ?? {});
+    const preference = roomPreferenceCategory(params.roomId);
+    const roomFact = preference
+      ? ROOM_TYPE_FACTS.find((entry) => entry.slug === preference)
+      : undefined;
+    const listed = listedRoom(params.roomId);
+    const roomName = roomFact
+      ? lang === "ar"
+        ? roomFact.nameAr
+        : roomFact.nameEn
+      : listed
+        ? listingRecord(listed.key)[lang as "en" | "ar"] || listingRecord(listed.key).en
+        : lang === "ar"
+          ? "غرفة"
+          : "Room";
+    const title =
+      lang === "ar"
+        ? `${roomName} في سيوة بالاس | واحة سيوة، مصر`
+        : `${roomName} at Siwa Palace | Siwa Oasis, Egypt`;
+    const description = roomFact
+      ? factsText(lang).roomLine(roomFact)
+      : listed
+        ? listingRecord(listed.description)[lang as "en" | "ar"] ||
+          listingRecord(listed.description).en
+        : lang === "ar"
+          ? "تفاصيل الغرفة في سيوة بالاس. تأكد من التوفر والأسعار مع الفندق."
+          : "Room details at Siwa Palace. Confirm availability and rates with the hotel.";
+    const roomSchema = roomFact ? roomTypeJsonLd(roomFact.slug) : null;
+    return {
+      meta: [
+        ...brandImageMetadata(lang),
+        ...canonicalMetadata(`/rooms/${params.roomId}`, lang).meta,
+        // Physical-room UUID pages are thin duplicates of their room
+        // type; only the type pages are indexable.
+        ...(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(params.roomId)
+          ? [{ name: "robots", content: "noindex, follow" }]
+          : []),
+        { title },
+        { name: "description", content: description },
+        ...pageSocialMetadata(title, description),
+      ],
+      links: canonicalMetadata(`/rooms/${params.roomId}`, lang).links,
+      scripts: [
+        breadcrumbJsonLd(`/rooms/${params.roomId}`, roomName, {
+          path: "/rooms",
+          name: lang === "ar" ? "الغرف" : "Rooms",
+        }),
+        ...(roomSchema ? [roomSchema] : []),
+      ],
+    };
+  },
   component: RoomDetail,
 });
 
@@ -152,7 +173,9 @@ function RoomDetail() {
       <PageShell>
         <div className="mx-auto max-w-7xl px-5 py-12 lg:px-8">
           <Button asChild variant="link" className="px-0">
-            <Link to="/rooms">← {c("stay.back")}</Link>
+            <Link to="/rooms" search={langSearch(lang)}>
+              ← {c("stay.back")}
+            </Link>
           </Button>
           <div className="mt-8 grid items-start gap-10 lg:grid-cols-12">
             <div className="min-w-0 lg:col-span-8">
@@ -209,14 +232,18 @@ function RoomDetail() {
                 variant="hospitality"
                 className="mt-6 h-auto min-h-14 w-full whitespace-normal py-4 text-base"
               >
-                <Link to="/book">{c("nav.enquire")}</Link>
+                <Link to="/book" search={langSearch(lang)}>
+                  {c("nav.enquire")}
+                </Link>
               </Button>
               <Button
                 asChild
                 variant="outline"
                 className="mt-3 h-auto min-h-11 w-full whitespace-normal py-2.5"
               >
-                <Link to="/contact">{c("nav.contact")}</Link>
+                <Link to="/contact" search={langSearch(lang)}>
+                  {c("nav.contact")}
+                </Link>
               </Button>
               <p className="mt-4 text-xs leading-relaxed text-muted-foreground">{l("ratesNote")}</p>
             </div>
@@ -231,7 +258,11 @@ function RoomDetail() {
     return (
       <PageShell>
         <div className="mx-auto max-w-7xl px-5 py-12 lg:px-8">
-          <Link to="/rooms" className="text-sm text-muted-foreground hover:text-copper">
+          <Link
+            to="/rooms"
+            search={langSearch(lang)}
+            className="text-sm text-muted-foreground hover:text-copper"
+          >
             ← {c("stay.back")}
           </Link>
           <div className="mt-8 grid items-start gap-10 lg:grid-cols-12">
@@ -260,6 +291,7 @@ function RoomDetail() {
           <h1 className="font-display text-4xl">{c("stay.notFound")}</h1>
           <Link
             to="/rooms"
+            search={langSearch(lang)}
             className="mt-8 inline-block border-b border-copper pb-1 text-sm uppercase tracking-[0.16em]"
           >
             {c("stay.back")}
@@ -276,6 +308,7 @@ function RoomDetail() {
       <div className="mx-auto max-w-7xl px-5 py-12 lg:px-8">
         <Link
           to="/rooms"
+          search={langSearch(lang)}
           className="text-xs uppercase tracking-[0.16em] text-muted-foreground hover:text-copper"
         >
           ← {c("stay.back")}
@@ -315,7 +348,13 @@ function RoomDetail() {
             </div>
             <RoomAvailabilityCalendar categoryId={room.id} />
             <Button asChild variant="hospitality" className="mt-6 h-14 w-full text-base">
-              <Link to="/book" search={{ roomId: room.id }}>
+              <Link
+                to="/book"
+                search={(prev: Record<string, unknown>) => ({
+                  ...langSearch(lang)(prev),
+                  roomId: room.id,
+                })}
+              >
                 {c("stay.request")}
               </Link>
             </Button>

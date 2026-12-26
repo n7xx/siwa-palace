@@ -30,19 +30,30 @@ export const Route = createFileRoute("/contact")({
     meta: [
       ...brandImageMetadata(headLang(ctx?.match ?? {})),
       ...canonicalMetadata("/contact", headLang(ctx?.match ?? {})).meta,
-      { title: "Contact Siwa Palace | Hotel in Siwa Oasis, Egypt" },
+      {
+        title:
+          headLang(ctx?.match ?? {}) === "ar"
+            ? "تواصل مع سيوة بالاس | فندق في واحة سيوة، مصر"
+            : "Contact Siwa Palace | Hotel in Siwa Oasis, Egypt",
+      },
       {
         name: "description",
         content:
-          "Contact Siwa Palace Ecolodges Houses in Siwa Oasis through the website form or linked social pages.",
+          headLang(ctx?.match ?? {}) === "ar"
+            ? "تواصل مع سيوة بالاس في واحة سيوة من نموذج الموقع أو صفحات التواصل المرتبطة."
+            : "Contact Siwa Palace Ecolodges Houses in Siwa Oasis through the website form or linked social pages.",
       },
       ...pageSocialMetadata(
-        "Contact Siwa Palace",
-        "Get in touch with Siwa Palace Ecolodges Houses.",
+        headLang(ctx?.match ?? {}) === "ar" ? "تواصل مع سيوة بالاس" : "Contact Siwa Palace",
+        headLang(ctx?.match ?? {}) === "ar"
+          ? "تواصل مع فندق سيوة بالاس في واحة سيوة."
+          : "Get in touch with Siwa Palace Ecolodges Houses.",
       ),
     ],
     links: canonicalMetadata("/contact", headLang(ctx?.match ?? {})).links,
-    scripts: [breadcrumbJsonLd("/contact", "Contact")],
+    scripts: [
+      breadcrumbJsonLd("/contact", headLang(ctx?.match ?? {}) === "ar" ? "تواصل" : "Contact"),
+    ],
   }),
   component: ContactPage,
 });

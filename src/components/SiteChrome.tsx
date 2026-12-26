@@ -34,14 +34,9 @@ import { localizePhotoCredit, ownerAddressOrNull } from "@/lib/photo-credit";
 import { AccountControl } from "@/components/AccountControl";
 import { GuestNotificationBell } from "@/components/GuestNotificationBell";
 import { BookingJourney } from "@/components/booking/BookingJourney";
+import { langSearch } from "@/lib/lang-search";
 
-/** Keep ?lang= on internal navigation so Arabic pages stay Arabic. */
-export function langSearch(lang: string) {
-  return (prev: Record<string, unknown>) => {
-    const { lang: _previous, ...rest } = prev;
-    return lang === "en" ? rest : { ...rest, lang };
-  };
-}
+export { langSearch };
 
 const selectCls =
   "rounded-md border border-current/20 bg-transparent px-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-ring [&>option]:bg-card [&>option]:text-foreground";

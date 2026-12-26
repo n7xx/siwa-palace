@@ -127,6 +127,23 @@ describe("Remediation 4: gallery metadata after hydration", () => {
     }
   });
 
+  it("keeps the room type in the browser title after hydration", async () => {
+    seedHead("SSR description");
+    await renderMetadata("/rooms/preference-double", "ar");
+    await waitFor(() => {
+      expect(document.title).toContain("غرفة مزدوجة");
+      expect(document.title).toContain("سيوة بالاس");
+      expect(metaContent('meta[name="description"]')).toContain("51.30");
+    });
+    cleanup();
+    seedHead("SSR description");
+    await renderMetadata("/rooms/preference-triple", "en");
+    await waitFor(() => {
+      expect(document.title).toContain("Triple room");
+      expect(metaContent('meta[name="description"]')).toContain("62.70");
+    });
+  });
+
   it("hydrated gallery description is localized and non-empty in extra locales missing hero.lead", async () => {
     for (const lang of ["nl", "ja", "uk"] as const) {
       await loadExtraLang(lang);

@@ -7,7 +7,7 @@ import {
 } from "@/lib/social-metadata";
 import { useInterfaceCopy } from "@/lib/interface-copy";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { PageShell } from "@/components/SiteChrome";
+import { langSearch, PageShell } from "@/components/SiteChrome";
 import { KershefFigure, OwnerFigure } from "@/components/Editorial";
 import { useCopy, type CopyKey } from "@/lib/site-copy";
 import { useStore } from "@/lib/store-context";
@@ -139,7 +139,7 @@ function HomePage() {
               variant="link"
               className="h-auto min-h-11 whitespace-normal px-2 py-2 text-ink-foreground underline-offset-4 hover:text-sand"
             >
-              <Link to="/book">
+              <Link to="/book" search={langSearch(lang)}>
                 {c("nav.enquire")} <ArrowUpRight aria-hidden className="rtl:-scale-x-100" />
               </Link>
             </Button>
@@ -148,7 +148,9 @@ function HomePage() {
               variant="ghost"
               className="h-auto min-h-14 whitespace-normal border border-ink-foreground/40 px-6 py-4 text-ink-foreground hover:bg-ink-foreground/10 hover:text-ink-foreground"
             >
-              <Link to="/rooms">{c("home.stayCta")}</Link>
+              <Link to="/rooms" search={langSearch(lang)}>
+                {c("home.stayCta")}
+              </Link>
             </Button>
           </div>
           <div className="hero-bottom mt-10 flex flex-wrap items-center justify-between gap-5 border-t border-ink-foreground/25 pt-5">
@@ -163,7 +165,7 @@ function HomePage() {
               variant="ghost"
               className="h-auto gap-2 px-0 text-xs text-ink-foreground hover:bg-transparent hover:text-sand"
             >
-              <Link to="/gallery">
+              <Link to="/gallery" search={langSearch(lang)}>
                 {l("allPhotos")}
                 <ArrowUpRight aria-hidden className="rtl:-scale-x-100" />
               </Link>
@@ -205,7 +207,7 @@ function HomePage() {
                   variant="hospitality"
                   className="h-auto min-h-11 whitespace-normal px-5 py-3 text-start"
                 >
-                  <Link to="/about">
+                  <Link to="/about" search={langSearch(lang)}>
                     {c("nav.about")}
                     <ArrowUpRight className="shrink-0 rtl:-scale-x-100" aria-hidden />
                   </Link>
@@ -324,7 +326,7 @@ function HomePage() {
             <p className="mt-5 text-lg text-foreground/80">{c("home.stayBody")}</p>
           </div>
           <Button asChild variant="outline" className="h-auto min-h-12 whitespace-normal px-5 py-3">
-            <Link to="/rooms">
+            <Link to="/rooms" search={langSearch(lang)}>
               {c("home.stayCta")}
               <ArrowUpRight aria-hidden className="rtl:-scale-x-100" />
             </Link>
@@ -401,7 +403,7 @@ function HomePage() {
             variant="ghost"
             className="mt-6 h-11 w-fit border border-ink-foreground/50 text-ink-foreground hover:bg-ink-foreground/10 hover:text-ink-foreground"
           >
-            <Link to="/destination">
+            <Link to="/destination" search={langSearch(lang)}>
               {c("home.destCta")} <ArrowUpRight aria-hidden className="rtl:-scale-x-100" />
             </Link>
           </Button>
@@ -424,6 +426,7 @@ function HomePage() {
           </div>
           <Link
             to="/destination"
+            search={langSearch(lang)}
             className="border-b border-copper pb-1 text-sm font-medium hover:text-copper"
           >
             {c("home.destCta")} →
@@ -432,7 +435,12 @@ function HomePage() {
         <div className="mt-12 grid gap-10 md:grid-cols-3">
           {PLACES.map((p, i) => (
             <article key={p.key} className={`destination-item ${i === 1 ? "md:mt-12" : ""}`}>
-              <Link to="/destination" className="block" aria-label={c(p.key)}>
+              <Link
+                to="/destination"
+                search={langSearch(lang)}
+                className="block"
+                aria-label={c(p.key)}
+              >
                 <OwnerFigure
                   item={resolveMedia(data, p.slot) ?? curated[2 + i]}
                   caption={c(p.key)}
@@ -440,7 +448,7 @@ function HomePage() {
                 />
               </Link>
               <h3 className="mt-5 flex items-center justify-between gap-3 font-display text-2xl">
-                <Link to="/destination" className="hover:text-copper">
+                <Link to="/destination" search={langSearch(lang)} className="hover:text-copper">
                   {c(p.key)}
                 </Link>
                 <ArrowUpRight
@@ -470,7 +478,7 @@ function HomePage() {
               variant="outline"
               className="h-auto min-h-12 whitespace-normal px-5 py-3"
             >
-              <Link to="/gallery">
+              <Link to="/gallery" search={langSearch(lang)}>
                 {c("home.galleryCta")}
                 <ArrowUpRight aria-hidden className="rtl:-scale-x-100" />
               </Link>
@@ -482,6 +490,7 @@ function HomePage() {
                   <Link
                     key={img.id}
                     to="/gallery"
+                    search={langSearch(lang)}
                     className="impression-image group relative overflow-hidden rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-copper"
                     aria-label={`${importedText(img.caption, lang)} — ${l("allPhotos")}`}
                   >
@@ -534,7 +543,7 @@ function HomePage() {
               variant="link"
               className="mt-5 h-auto justify-start whitespace-normal px-0 text-start"
             >
-              <Link to="/destination" hash="practical">
+              <Link to="/destination" search={langSearch(lang)} hash="practical">
                 {c("home.practicalCta")}
                 <ArrowUpRight aria-hidden className="rtl:-scale-x-100" />
               </Link>
@@ -607,7 +616,7 @@ function HomePage() {
             variant="link"
             className="mt-8 h-auto min-h-14 max-w-full whitespace-normal rounded-full bg-sand px-8 py-3.5 text-base font-semibold text-ink shadow-[0_16px_36px_-12px_rgba(0,0,0,0.55)] transition hover:brightness-110"
           >
-            <Link to="/book">
+            <Link to="/book" search={langSearch(lang)}>
               {c("nav.enquire")} <ArrowUpRight aria-hidden className="shrink-0 rtl:-scale-x-100" />
             </Link>
           </Button>
