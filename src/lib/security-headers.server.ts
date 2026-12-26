@@ -280,6 +280,7 @@ function llmsBody(origin: string): string {
     `- Rooms: ${HOTEL_FACTS.totalRooms} total.`,
     ...ROOM_TYPE_FACTS.map((room) => `- ${en.roomLine(room)}`),
     `- ${en.booking}`,
+    `- ${en.directWhy}`,
     `- ${en.rating}`,
     `- Check-in from 14:00 and check-out until 12:00 noon.`,
     `- Official direct booking: ${origin}/book`,
@@ -289,6 +290,7 @@ function llmsBody(origin: string): string {
     `- ${ar.intro}`,
     ...ROOM_TYPE_FACTS.map((room) => `- ${ar.roomLine(room)}`),
     `- ${ar.booking}`,
+    `- ${ar.directWhy}`,
     `- ${ar.rating}`,
     `- تسجيل الوصول من 14:00 وتسجيل المغادرة حتى 12:00 ظهرا.`,
     `- الحجز المباشر الرسمي: ${origin}/book?lang=ar`,
@@ -354,7 +356,15 @@ export function crawlerResponse(
     const body = !indexable
       ? "User-agent: *\nDisallow: /\n"
       : [
-          ...["*", "bingbot", "adidxbot"].flatMap((agent) => [
+          ...[
+            "*",
+            "bingbot",
+            "adidxbot",
+            "OAI-SearchBot",
+            "ChatGPT-User",
+            "PerplexityBot",
+            "Claude-SearchBot",
+          ].flatMap((agent) => [
             `User-agent: ${agent}`,
             "Allow: /",
             "Disallow: /api",
@@ -438,7 +448,7 @@ export function crawlerResponse(
             ? "Siwa Palace rooms in Siwa Oasis, Egypt"
             : "Siwa Palace in Siwa Oasis, Egypt";
       const image =
-        path === "/" || path === "/gallery" || path.startsWith("/rooms")
+        path === "/" || path === "/gallery"
           ? `\n    <image:image><image:loc>${origin}/og-share-v3.jpg</image:loc><image:title>${imageTitle}</image:title></image:image>`
           : "";
       return languages.map((lang) => {

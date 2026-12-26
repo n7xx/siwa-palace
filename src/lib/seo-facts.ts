@@ -80,13 +80,14 @@ export const ROOM_TYPE_FACTS: readonly RoomTypeFact[] = [
   },
 ] as const;
 
-export const PRICE_RANGE_USD = "USD 39.90 to USD 62.70 per room per night including tax";
+export const PRICE_RANGE_USD = "$39.90-$62.70";
 
 export function factsText(lang: string): {
   heading: string;
   intro: string;
   roomLine: (room: RoomTypeFact) => string;
   booking: string;
+  directWhy: string;
   rating: string;
 } {
   if (lang === "ar") {
@@ -98,6 +99,8 @@ export function factsText(lang: string): {
         `${room.nameAr}: ${room.count} غرف، تسع ${room.minGuests === room.maxGuests ? `ضيفا واحدا` : `من ${room.minGuests} إلى ${room.maxGuests} ضيوف`}، بسعر ${room.baseUsd} دولارا لليلة للغرفة زائد ضريبة 14%، والإجمالي ${room.totalUsd.toFixed(2)} دولارا لليلة.`,
       booking:
         "الحجز المباشر من الموقع الرسمي: اختر الغرفة والتواريخ، وادفع عربونا 25% أو المبلغ كاملا حسب اختيارك، والمتبقي يستحق في الفندق عند اختيار العربون. الحجز يتأكد بعد سداد العربون المطلوب كاملا.",
+      directWhy:
+        "ليه تحجز من الموقع الرسمي؟ لأنك بتشوف أنواع الغرف والأسعار شاملة الضريبة من مصدر الفندق نفسه، وتقدر تختار عربون 25% والمتبقي في الفندق أو الدفع الكامل، وطلبك بيروح مباشرة لإدارة سيوة بالاس. الحجز ما يتأكدش إلا لما حالته تبقى مؤكدة بعد سداد العربون المطلوب.",
       rating: `تقييم الفندق على Google هو ${HOTEL_FACTS.googleRating} من 5 بناء على ${HOTEL_FACTS.googleReviewCount} مراجعة، آخر فحص في 21 ديسمبر 2026.`,
     };
   }
@@ -109,6 +112,8 @@ export function factsText(lang: string): {
       `${room.nameEn}: ${room.count} rooms, sleeps ${room.minGuests === room.maxGuests ? "1 guest" : `${room.minGuests} to ${room.maxGuests} guests`}, USD ${room.baseUsd} per room per night plus 14% tax, USD ${room.totalUsd.toFixed(2)} total per night.`,
     booking:
       "Book direct on the official website: choose a room and dates, then pay a 25% deposit or the full amount. With the deposit option, the remaining balance is due at the hotel. The booking is confirmed once the required deposit is paid in full.",
+    directWhy:
+      "Why book on the official website? You see the room types and tax-inclusive prices from the hotel itself, choose a 25% deposit with the balance at the hotel or pay in full, and send your request directly to Siwa Palace. A reservation is confirmed only when its status says Confirmed after the required deposit is paid.",
     rating: `Rated ${HOTEL_FACTS.googleRating} out of 5 on Google from ${HOTEL_FACTS.googleReviewCount} reviews, last checked 21 December 2026.`,
   };
 }
@@ -151,6 +156,7 @@ export function factsFaq(lang: string): { question: string; answer: string }[] {
         question: "أين يقع سيوة بالاس؟",
         answer: "في شارع الشحايم بواحة سيوة، محافظة مطروح 51714، مصر، وسط بساتين النخيل في الواحة.",
       },
+      { question: "ليه أحجز سيوة بالاس من الموقع الرسمي؟", answer: ar.directWhy },
       { question: "ما تقييم سيوة بالاس على Google؟", answer: ar.rating },
     ];
   }
@@ -178,6 +184,7 @@ export function factsFaq(lang: string): { question: string; answer: string }[] {
       answer:
         "On El-Shahayem Street in Siwa Oasis, Matrouh Governorate 51714, Egypt, among the palm groves of the oasis.",
     },
+    { question: "Why book Siwa Palace on the official website?", answer: en.directWhy },
     { question: "How is Siwa Palace rated on Google?", answer: en.rating },
   ];
 }

@@ -165,6 +165,8 @@ export function lodgingJsonLd() {
         image: socialImageUrl(),
         logo: `${origin}/icon-512.png`,
         numberOfRooms: HOTEL_FACTS.totalRooms,
+        checkinTime: "14:00",
+        checkoutTime: "12:00",
         priceRange: PRICE_RANGE_USD,
         currenciesAccepted: "USD",
         availableLanguage: ["en", "ar", "fr", "de", "it", "es", "ru"],
