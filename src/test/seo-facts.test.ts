@@ -10,6 +10,7 @@ import {
   brandImageMetadata,
   canonicalMetadata,
   headLang,
+  roomCategoriesJsonLd,
   roomTypeJsonLd,
 } from "@/lib/social-metadata";
 import { Route as RoomRoute } from "@/routes/rooms.$roomId";
@@ -178,6 +179,46 @@ describe("SEO AEO verified facts", () => {
     expect(schema).toContain('"priceRange":"$39.90-$62.70"');
     expect(schema).toContain('"checkinTime":"14:00"');
     expect(schema).toContain('"checkoutTime":"12:00"');
+  });
+
+  it("keeps Google Hotels schema valid for hotel and room offers", () => {
+    const lodging = JSON.parse(lodgingJsonLd().children) as {
+      "@graph": Record<string, unknown>[];
+    };
+    const hotel = lodging["@graph"].find((entry) =>
+      JSON.stringify(entry["@type"]).includes("Hotel"),
+    );
+    expect(hotel?.["identifier"]).toBe("siwapalace.com");
+    const makesOffer = hotel?.["makesOffer"] as Record<string, unknown>[];
+    expect(makesOffer).toHaveLength(3);
+    for (const offer of makesOffer) {
+      expect(offer["priceCurrency"]).toBe("USD");
+      expect(offer["availabilityStarts"]).toBe("2026-12-26");
+      const itemOffered = offer["itemOffered"] as Record<string, unknown>;
+      expect(itemOffered["@type"]).toEqual(["HotelRoom", "Product"]);
+      expect(itemOffered["identifier"]).toContain("siwapalace.com-");
+    }
+
+    const categories = JSON.parse(roomCategoriesJsonLd().children) as {
+      itemListElement: { item: Record<string, unknown> }[];
+    };
+    for (const entry of categories.itemListElement) {
+      expect(entry.item["@type"]).toEqual(["HotelRoom", "Product"]);
+      expect(entry.item["identifier"]).toContain("siwapalace.com-");
+      const offers = entry.item["offers"] as Record<string, unknown>;
+      expect(offers["priceCurrency"]).toBe("USD");
+      expect(offers["availabilityStarts"]).toBe("2026-12-26");
+    }
+
+    const roomType = JSON.parse(roomTypeJsonLd("double")?.children ?? "{}") as Record<
+      string,
+      unknown
+    >;
+    expect(roomType["@type"]).toEqual(["HotelRoom", "Product"]);
+    expect(roomType["identifier"]).toBe("siwapalace.com-double-room");
+    const roomOffers = roomType["offers"] as Record<string, unknown>;
+    expect(roomOffers["priceCurrency"]).toBe("USD");
+    expect(roomOffers["availabilityStarts"]).toBe("2026-12-26");
   });
 
   it("publishes Arabic FAQ metadata and breadcrumb in SSR", () => {
