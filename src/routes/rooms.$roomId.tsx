@@ -15,6 +15,7 @@ import { useI18n, pick } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { RoomPhotoGallery } from "@/components/RoomPhotoGallery";
 import { RoomPriceSummary } from "@/components/RoomPriceSummary";
+import { HotelFactsSection } from "@/components/HotelFactsSection";
 import type { PhysicalRoomDetails } from "@/lib/types";
 import { roomPreferenceCategory } from "@/lib/room-reference-media";
 import { factsText, ROOM_TYPE_FACTS } from "@/lib/seo-facts";
@@ -281,6 +282,7 @@ function RoomDetail() {
             </div>
           </div>
         </div>
+        <HotelFactsSection />
       </PageShell>
     );
   }
@@ -362,6 +364,7 @@ function RoomDetail() {
         </div>
         <PhysicalRoomsSection rooms={room.physicalRooms ?? []} />
       </div>
+      <HotelFactsSection />
     </PageShell>
   );
 }
