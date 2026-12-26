@@ -12,6 +12,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { PageShell } from "@/components/SiteChrome";
+import { HotelFactsSection } from "@/components/HotelFactsSection";
 import { useI18n, pick } from "@/lib/i18n";
 import { formatNumber } from "@/lib/locales";
 import { useBooking } from "@/lib/booking/db";
@@ -749,6 +750,7 @@ function BookPage() {
           </div>
         )}
       </section>
+      <HotelFactsSection />
     </PageShell>
   );
 }
