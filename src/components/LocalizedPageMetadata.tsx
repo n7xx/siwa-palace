@@ -18,7 +18,31 @@ import { factsText, ROOM_TYPE_FACTS } from "@/lib/seo-facts";
 export function LocalizedPageMetadata() {
   const { lang, t } = useI18n();
   const path = useRouterState({ select: (state) => state.location.pathname });
+  const search = useRouterState({ select: (state) => state.location.searchStr });
   useEffect(() => {
+    const requestedLang = new URLSearchParams(search).get("lang") ?? "en";
+    const publicSeoPaths = new Set([
+      "/",
+      "/rooms",
+      "/rooms/preference-single",
+      "/rooms/preference-double",
+      "/rooms/preference-triple",
+      "/book",
+      "/about",
+      "/destination",
+      "/gallery",
+      "/faq",
+      "/contact",
+      "/privacy",
+      "/terms",
+      "/image-sources",
+    ]);
+    // Route heads already render the strong, language-specific SEO title
+    // and description in SSR. Rewriting them after hydration to a short
+    // generic label weakens the rendered signal crawlers such as Bingbot
+    // may index, so public pages keep their SSR metadata untouched when
+    // the interface language matches the URL language.
+    if (publicSeoPaths.has(path) && lang === requestedLang) return;
     const publicKeys: Record<string, CopyKey> = {
       "/": "nav.home",
       "/rooms": "stay.title",
@@ -143,6 +167,6 @@ export function LocalizedPageMetadata() {
       attributeFilter: ["content"],
     });
     return () => observer.disconnect();
-  }, [lang, path]);
+  }, [lang, path, search]);
   return null;
 }

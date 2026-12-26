@@ -4,6 +4,9 @@ const origin = `https://${host}`;
 const paths = [
   "/",
   "/rooms",
+  "/rooms/preference-single",
+  "/rooms/preference-double",
+  "/rooms/preference-triple",
   "/book",
   "/about",
   "/destination",

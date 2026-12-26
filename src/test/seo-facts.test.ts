@@ -1,5 +1,11 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { crawlerResponse, localePrefixRedirect } from "@/lib/security-headers.server";
+import {
+  crawlerResponse,
+  isSoft404Path,
+  legacyRoomRedirect,
+  localePrefixRedirect,
+} from "@/lib/security-headers.server";
 import {
   brandImageMetadata,
   canonicalMetadata,
@@ -50,6 +56,45 @@ describe("SEO AEO verified facts", () => {
     const redirect = localePrefixRedirect(new Request("https://siwapalace.com/ar/rooms"));
     expect(redirect?.status).toBe(308);
     expect(redirect?.headers.get("location")).toBe("https://siwapalace.com/rooms?lang=ar");
+  });
+
+  it("canonicalizes legacy room URLs and rejects invented deluxe rooms", () => {
+    const redirect = legacyRoomRedirect(
+      new Request("https://siwapalace.com/rooms/listing-double?lang=ar"),
+    );
+    expect(redirect?.status).toBe(308);
+    expect(redirect?.headers.get("location")).toBe(
+      "https://siwapalace.com/rooms/preference-double?lang=ar",
+    );
+    expect(isSoft404Path(new Request("https://siwapalace.com/rooms/listing-deluxe-double"))).toBe(
+      true,
+    );
+    expect(isSoft404Path(new Request("https://siwapalace.com/rooms/preference-double"))).toBe(
+      false,
+    );
+  });
+
+  it("keeps IndexNow and verification build wiring aligned with public pages", () => {
+    const indexNow = readFileSync("scripts/indexnow-submit.mjs", "utf8");
+    for (const path of [
+      "/rooms/preference-single",
+      "/rooms/preference-double",
+      "/rooms/preference-triple",
+    ]) {
+      expect(indexNow).toContain(`"${path}"`);
+    }
+    const dockerfile = readFileSync("Dockerfile", "utf8");
+    const compose = readFileSync("docker-compose.production.yml", "utf8");
+    for (const name of [
+      "VITE_GOOGLE_SITE_VERIFICATION",
+      "VITE_BING_SITE_VERIFICATION",
+      "VITE_YANDEX_SITE_VERIFICATION",
+    ]) {
+      expect(dockerfile).toContain(`ARG ${name}=""`);
+      expect(compose).toContain(`${name}: \${${name}:-}`);
+    }
+    const metadata = readFileSync("src/components/LocalizedPageMetadata.tsx", "utf8");
+    expect(metadata).toContain("publicSeoPaths.has(path) && lang === requestedLang");
   });
 
   it("lists every language version and room type in the sitemap", async () => {

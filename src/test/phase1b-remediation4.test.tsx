@@ -122,7 +122,10 @@ describe("Remediation 4: gallery metadata after hydration", () => {
         expect(metaContent('meta[property="og:description"]'), lang).toBe(expected);
       });
       expect(expected.trim(), lang).not.toBe("");
-      expect(document.title, lang).toContain(copyAt("gal.title", index));
+      // English matches the URL language, so the stronger SSR title is
+      // preserved. Other interface languages still localize the tab.
+      if (lang === "en") expect(document.title, lang).toBe("SSR title");
+      else expect(document.title, lang).toContain(copyAt("gal.title", index));
       cleanup();
     }
   });
@@ -136,10 +139,11 @@ describe("Remediation 4: gallery metadata after hydration", () => {
       expect(metaContent('meta[name="description"]')).toContain("51.30");
     });
     cleanup();
-    seedHead("SSR description");
+    seedHead("Triple room for 2 to 3 guests at USD 62.70 including tax");
+    document.title = "Triple room at Siwa Palace | Siwa Oasis, Egypt";
     await renderMetadata("/rooms/preference-triple", "en");
     await waitFor(() => {
-      expect(document.title).toContain("Triple room");
+      expect(document.title).toBe("Triple room at Siwa Palace | Siwa Oasis, Egypt");
       expect(metaContent('meta[name="description"]')).toContain("62.70");
     });
   });
