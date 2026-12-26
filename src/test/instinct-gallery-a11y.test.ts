@@ -10,6 +10,7 @@ import { ownerLabel } from "@/lib/interface-copy";
 import { localizePhotoCredit, ownerAddressOrNull } from "@/lib/photo-credit";
 import { saveErrorInfo } from "@/lib/save-errors";
 import { copyFor } from "@/lib/site-copy";
+import { photoCaptionText } from "@/lib/booking-listing-copy";
 
 const read = (path: string) => readFileSync(path, "utf8");
 
@@ -121,5 +122,25 @@ describe("dark toggle label and support spacing", () => {
     expect(css).toContain(".support-floating");
     expect(css).toContain("calc(96px + env(safe-area-inset-bottom, 0px))");
     expect(css).toContain("calc(1rem + env(safe-area-inset-bottom, 0px))");
+  });
+});
+
+describe("photo captions do not leak untranslated text", () => {
+  it("uses the localized fallback for an English-only caption in Arabic", () => {
+    const caption = { en: "Rooms at Siwa Palace" };
+    expect(photoCaptionText(caption, "ar", "الغرف - سيوة بالاس، واحة سيوة")).toBe(
+      "الغرف - سيوة بالاس، واحة سيوة",
+    );
+    expect(photoCaptionText(caption, "en", "Rooms")).toBe("Rooms at Siwa Palace");
+  });
+
+  it("keeps a real Arabic caption and drops generic captions", () => {
+    expect(photoCaptionText({ en: "Rooms", ar: "غرف سيوة بالاس" }, "ar", "الغرف")).toBe(
+      "غرف سيوة بالاس",
+    );
+    expect(photoCaptionText({ en: "Siwa Palace gallery photo 12" }, "en", "Gallery")).toBe(
+      "Gallery",
+    );
+    expect(photoCaptionText({ ar: "غرف سيوة بالاس" }, "en", "Rooms")).toBe("Rooms");
   });
 });
