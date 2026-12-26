@@ -18,7 +18,7 @@ import { BedDouble, ArrowUpRight } from "lucide-react";
 import { useStore } from "@/lib/store-context";
 import { ListedRoomCard } from "@/components/BookingProperty";
 import { HotelFactsSection } from "@/components/HotelFactsSection";
-import { useListingCopy, importedText } from "@/lib/booking-listing-copy";
+import { useListingCopy, photoCaptionText } from "@/lib/booking-listing-copy";
 import { listedRoom } from "@/lib/booking-listing";
 import { useI18n } from "@/lib/i18n";
 import {
@@ -101,7 +101,7 @@ function StayPage() {
             ? {
                 src: galleryDisplayUrl(photograph),
                 srcSet: gallerySrcSet(photograph),
-                alt: importedText(photograph.caption, lang) || l("rooms"),
+                alt: photoCaptionText(photograph.caption, lang, l("rooms")),
               }
             : undefined
         }

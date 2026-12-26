@@ -6,7 +6,12 @@ import { useStore } from "@/lib/store-context";
 import { langSearch } from "@/lib/lang-search";
 import { useI18n } from "@/lib/i18n";
 import { useCopy } from "@/lib/site-copy";
-import { importedText, useListingCopy, type ListingCopyKey } from "@/lib/booking-listing-copy";
+import {
+  importedText,
+  photoCaptionText,
+  useListingCopy,
+  type ListingCopyKey,
+} from "@/lib/booking-listing-copy";
 import { listedRoom, listingPhoto } from "@/lib/booking-listing";
 import type { Room } from "@/lib/types";
 import { PlaceholderImage } from "./PlaceholderImage";
@@ -120,7 +125,7 @@ export function PropertyOverview() {
                 >
                   <img
                     src={galleryDisplayUrl(photo)}
-                    alt={importedText(photo.caption, lang) || l("name")}
+                    alt={photoCaptionText(photo.caption, lang, l("name"))}
                     loading="lazy"
                     className="h-full w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-105"
                   />

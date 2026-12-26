@@ -46,7 +46,7 @@ import {
   MEDIA_SLOTS,
 } from "@/lib/media";
 import { PlaceholderImage } from "@/components/PlaceholderImage";
-import { importedText } from "@/lib/booking-listing-copy";
+import { photoCaptionText } from "@/lib/booking-listing-copy";
 import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/destination")({
@@ -144,7 +144,9 @@ function PlaceArticle({
         </div>
         {ownerUrl && (
           <figcaption className="mt-2 text-xs text-muted-foreground">
-            {(ownerPhoto && importedText(ownerPhoto.caption, lang)) || text(`${place.id}.name`)}
+            {ownerPhoto
+              ? photoCaptionText(ownerPhoto.caption, lang, text(`${place.id}.name`))
+              : text(`${place.id}.name`)}
           </figcaption>
         )}
       </figure>
@@ -348,7 +350,7 @@ function DestinationPage() {
       />
       <div className="photo-disclosure-strip">
         <p className="mx-auto max-w-7xl">
-          {(ownerHero && importedText(ownerHero.caption, lang)) || c("img.shali")}
+          {ownerHero ? photoCaptionText(ownerHero.caption, lang, c("img.shali")) : c("img.shali")}
         </p>
       </div>
       {fallback && (
