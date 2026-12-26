@@ -24,7 +24,7 @@ import { ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 import { useInterfaceCopy } from "@/lib/interface-copy";
-import { importedText, useListingCopy } from "@/lib/booking-listing-copy";
+import { importedText, photoCaptionText, useListingCopy } from "@/lib/booking-listing-copy";
 export const Route = createFileRoute("/about")({
   head: (ctx) => ({
     meta: [
@@ -86,7 +86,7 @@ function AboutPage() {
             ? {
                 src: galleryDisplayUrl(story),
                 srcSet: gallerySrcSet(story),
-                alt: importedText(story.caption, lang) || c("about.title"),
+                alt: photoCaptionText(story.caption, lang, c("about.title")),
               }
             : undefined
         }
@@ -104,10 +104,13 @@ function AboutPage() {
                   src={galleryDisplayUrl(photo)}
                   srcSet={gallerySrcSet(photo)}
                   sizes="(max-width: 768px) 50vw, 25vw"
-                  alt={
-                    importedText(photo.caption, lang) ||
-                    (lang === "en" ? photo.alt : c("about.title"))
-                  }
+                  alt={photoCaptionText(
+                    photo.caption,
+                    lang,
+                    lang === "en" && photo.alt && !/\b(photo\s+\d+|hero)\s*$/i.test(photo.alt)
+                      ? photo.alt
+                      : c("about.title"),
+                  )}
                   className={`${index === 0 ? "col-span-2 aspect-[16/10]" : "aspect-[4/3]"} w-full object-cover`}
                   loading="lazy"
                   decoding="async"

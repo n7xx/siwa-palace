@@ -15,7 +15,7 @@ import { useStore } from "@/lib/store-context";
 import { Button } from "@/components/ui/button";
 import { ChevronLeft, ChevronRight, X, Play, Pause } from "lucide-react";
 import { useI18n, pick } from "@/lib/i18n";
-import { importedText, useListingCopy } from "@/lib/booking-listing-copy";
+import { importedText, photoCaptionText, useListingCopy } from "@/lib/booking-listing-copy";
 import { isRenderableMediaUrl } from "@/lib/legacy-media";
 import { galleryDisplayUrl, gallerySrcSet, resolveMedia, MEDIA_SLOTS } from "@/lib/media";
 import { galleryCategoryLabel, groupGalleryItems } from "@/lib/gallery-categories";
@@ -134,8 +134,17 @@ function GalleryPage() {
             // g.alt is a single owner-typed string; only show it in
             // English, other languages fall back to the category label
             // instead of leaking English alt text.
-            alt: importedText(g.caption, lang) || (lang === "en" ? g.alt : "") || title,
-            caption: importedText(g.caption, lang),
+            alt: photoCaptionText(
+              g.caption,
+              lang,
+              (lang === "en" && g.alt && !/\b(photo\s+\d+|hero)\s*$/i.test(g.alt) ? g.alt : "") ||
+                `${title} - ${lang === "ar" ? "سيوة بالاس، واحة سيوة" : "Siwa Palace, Siwa Oasis"}`,
+            ),
+            caption: photoCaptionText(
+              g.caption,
+              lang,
+              `${title} - ${lang === "ar" ? "سيوة بالاس، واحة سيوة" : "Siwa Palace, Siwa Oasis"}`,
+            ),
             kind: "owner" as const,
             type: g.type,
             categoryLabel: title,
@@ -249,7 +258,7 @@ function GalleryPage() {
             ? {
                 src: galleryDisplayUrl(photograph),
                 srcSet: gallerySrcSet(photograph),
-                alt: importedText(photograph.caption, lang) || c("gal.title"),
+                alt: photoCaptionText(photograph.caption, lang, c("gal.title")),
               }
             : undefined
         }

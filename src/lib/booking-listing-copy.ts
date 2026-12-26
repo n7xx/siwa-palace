@@ -36,6 +36,28 @@ export function importedText(record: Partial<Record<Lang, string>>, lang: SiteLa
   return key ? listingCopyFor(lang, key) : pick(record, lang);
 }
 
+/**
+ * Imported photo captions such as "Siwa Palace gallery photo 12",
+ * "About Siwa Palace photo 3" or "Siwa Palace eco-lodge hero" describe
+ * nothing about the image and leak English into every other language.
+ * Treat them as missing so callers show a localized descriptive fallback
+ * (category or section title) as alt text and visible caption instead.
+ */
+const GENERIC_PHOTO_CAPTION = /(\bphoto\s+\d+|\bhero)\s*$/i;
+
+export function isGenericPhotoCaption(text: string): boolean {
+  return GENERIC_PHOTO_CAPTION.test(text.trim());
+}
+
+export function photoCaptionText(
+  record: Partial<Record<Lang, string>>,
+  lang: SiteLang,
+  fallback: string,
+): string {
+  const text = importedText(record, lang).trim();
+  return text && !isGenericPhotoCaption(text) ? text : fallback;
+}
+
 export function listingValue(text: string, lang: SiteLang): string {
   const key = (Object.keys(listingCopy) as ListingCopyKey[]).find(
     (key) => listingCopy[key] === text,
