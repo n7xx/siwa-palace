@@ -472,14 +472,35 @@ export function crawlerResponse(
   return null;
 }
 
+const LEGACY_ROOM_REDIRECTS = new Map([
+  ["/rooms/listing-single", "/rooms/preference-single"],
+  ["/rooms/listing-double", "/rooms/preference-double"],
+  ["/rooms/listing-triple", "/rooms/preference-triple"],
+]);
+
+/**
+ * Old listing room URLs duplicate the canonical room-type pages. Send
+ * crawlers and guests to the type page permanently, preserving language
+ * and other query parameters, instead of indexing both versions.
+ */
+export function legacyRoomRedirect(request: Request): Response | null {
+  if (request.method !== "GET" && request.method !== "HEAD") return null;
+  const url = new URL(request.url);
+  const targetPath = LEGACY_ROOM_REDIRECTS.get(url.pathname);
+  if (!targetPath) return null;
+  url.pathname = targetPath;
+  return new Response(null, {
+    status: 308,
+    headers: { location: url.href },
+  });
+}
+
 const KNOWN_ROOM_IDS = new Set([
   "preference-single",
   "preference-double",
   "preference-triple",
   "listing-double",
   "listing-triple",
-  "listing-deluxe-double",
-  "listing-deluxe-triple",
 ]);
 const UUID_PATH = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
