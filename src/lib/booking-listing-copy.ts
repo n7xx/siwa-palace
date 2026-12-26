@@ -65,6 +65,10 @@ export function photoCaptionText(
   const ownText = isExtraLang(lang) ? "" : record[lang]?.trim();
   const englishText = record.en?.trim();
   if (lang !== "en" && !ownText && englishText && text === englishText) return fallback;
+  // Some imported records carry the English caption copied into the Arabic
+  // slot, so an Arabic page can still resolve to pure English. Arabic text
+  // must contain Arabic script; anything else is untranslated.
+  if (lang === "ar" && !/[\u0600-\u06FF]/.test(text)) return fallback;
   // Same leak in reverse: an Arabic-only caption on the English page.
   const arabicText = record.ar?.trim();
   if (lang === "en" && !englishText && arabicText && text === arabicText) return fallback;
