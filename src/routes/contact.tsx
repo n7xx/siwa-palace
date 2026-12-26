@@ -23,7 +23,7 @@ import {
   resolveMediaItems,
   MEDIA_SLOTS,
 } from "@/lib/media";
-import { importedText } from "@/lib/booking-listing-copy";
+import { photoCaptionText } from "@/lib/booking-listing-copy";
 import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/contact")({
@@ -79,7 +79,7 @@ function ContactPage() {
             ? {
                 src: galleryDisplayUrl(photograph),
                 srcSet: gallerySrcSet(photograph),
-                alt: importedText(photograph.caption, lang) || c("contact.title"),
+                alt: photoCaptionText(photograph.caption, lang, c("contact.title")),
               }
             : undefined
         }
