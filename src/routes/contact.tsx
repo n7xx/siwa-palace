@@ -9,6 +9,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageShell, PageIntro, SOCIAL } from "@/components/SiteChrome";
 import { useCopy } from "@/lib/site-copy";
 import { ContactForm } from "@/components/ContactForm";
+import { HotelFactsSection } from "@/components/HotelFactsSection";
 import { SupportChatEntry } from "@/components/SupportChatEntry";
 import { Button } from "@/components/ui/button";
 import { MapPin, Globe, ArrowUpRight, Mail, Instagram, Facebook, Phone } from "lucide-react";
@@ -164,6 +165,7 @@ function ContactPage() {
           <ContactForm />
         </div>
       </section>
+      <HotelFactsSection />
     </PageShell>
   );
 }
