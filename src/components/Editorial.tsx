@@ -15,7 +15,7 @@ import { useCopy } from "@/lib/site-copy";
 import { useI18n } from "@/lib/i18n";
 import type { GalleryItem } from "@/lib/types";
 import { galleryDisplayUrl, gallerySrcSet } from "@/lib/media";
-import { importedText } from "@/lib/booking-listing-copy";
+import { photoCaptionText } from "@/lib/booking-listing-copy";
 import { PlaceholderImage } from "./PlaceholderImage";
 import kershef540 from "@/assets/siwa-kershef-540.webp";
 import kershef720 from "@/assets/siwa-kershef-720.webp";
@@ -43,7 +43,9 @@ export function OwnerFigure({
 }) {
   const { lang } = useI18n();
   const url = galleryDisplayUrl(item);
-  const text = (item ? importedText(item.caption, lang) : "") || caption || "Siwa Palace";
+  const text = item
+    ? photoCaptionText(item.caption, lang, caption || "Siwa Palace")
+    : caption || "Siwa Palace";
   return (
     <figure className={className}>
       <div className={`editorial-photo overflow-hidden bg-sand ${ratio}`}>

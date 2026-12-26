@@ -14,7 +14,7 @@ import { useStore } from "@/lib/store-context";
 import { Button } from "@/components/ui/button";
 import { ArrowUpRight, MessageCircle, Compass, CreditCard, Hotel } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
-import { importedText } from "@/lib/booking-listing-copy";
+import { importedText, photoCaptionText } from "@/lib/booking-listing-copy";
 import { FaqGroup } from "@/components/FaqGroup";
 import { galleryDisplayUrl, resolveMedia, MEDIA_SLOTS } from "@/lib/media";
 import { factsFaq } from "@/lib/seo-facts";
@@ -144,7 +144,7 @@ function FaqPage() {
                 <div className="mb-7 overflow-hidden rounded-2xl">
                   <img
                     src={galleryDisplayUrl(photo)}
-                    alt={importedText(photo.caption, lang) || c("faq.title")}
+                    alt={photoCaptionText(photo.caption, lang, c("faq.title"))}
                     loading="lazy"
                     className="aspect-[16/9] w-full object-cover"
                   />
