@@ -132,6 +132,14 @@ describe("photo captions do not leak untranslated text", () => {
       "الغرف - سيوة بالاس، واحة سيوة",
     );
     expect(photoCaptionText(caption, "en", "Rooms")).toBe("Rooms at Siwa Palace");
+    // Imported records can carry English copied into the Arabic slot.
+    expect(
+      photoCaptionText(
+        { en: "Rooms at Siwa Palace", ar: "Rooms at Siwa Palace" },
+        "ar",
+        "الغرف - سيوة بالاس، واحة سيوة",
+      ),
+    ).toBe("الغرف - سيوة بالاس، واحة سيوة");
   });
 
   it("keeps a real Arabic caption and drops generic captions", () => {
