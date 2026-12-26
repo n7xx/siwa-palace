@@ -48,10 +48,8 @@ describe("SEO and AEO metadata", () => {
     expect(serialized).not.toContain("aggregateRating");
     // Owner-confirmed rates, also shown as visible text on home/rooms.
     expect(serialized).toContain("priceRange");
-    expect(serialized).toContain("makesOffer");
-    expect(serialized).toContain("39.90");
-    expect(serialized).toContain("51.30");
-    expect(serialized).toContain("62.70");
+    expect(serialized).not.toContain("makesOffer");
+    expect(serialized).toContain("$39.90-$62.70");
     expect(serialized).toContain("سيوة بالاس");
     expect(serialized).toContain("Siwa Palace Eco-Lodge");
     expect(serialized).toContain("ReserveAction");
