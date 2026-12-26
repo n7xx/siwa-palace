@@ -1,6 +1,12 @@
 // Public origin used when VITE_SITE_URL is not configured. Set
 // VITE_SITE_URL to the real public domain before a production build.
-import { HOTEL_FACTS, PRICE_RANGE_USD, ROOM_TYPE_FACTS } from "./seo-facts";
+import {
+  HOTEL_FACTS,
+  PRICE_RANGE_USD,
+  PUBLIC_CONTENT_LASTMOD,
+  ROOM_TYPE_FACTS,
+  type RoomTypeFact,
+} from "./seo-facts";
 
 const FALLBACK_ORIGIN = "https://siwapalace.com";
 const SOCIAL_IMAGE_PATH = "/og-share-v3.jpg";
@@ -134,6 +140,47 @@ export function jsonLdScript(data: Record<string, unknown>) {
 }
 
 /**
+ * Google Hotels validates Hotel.makesOffer as a priced Offer. The
+ * itemOffered node therefore needs Product alongside HotelRoom, and
+ * every Offer needs its currency and the date this published rate
+ * became available. No live room availability is claimed.
+ */
+function roomOffer(room: RoomTypeFact, origin: string) {
+  return {
+    "@type": "Offer",
+    name: `${room.nameEn} at Siwa Palace`,
+    url: `${origin}${room.path}`,
+    priceCurrency: "USD",
+    price: room.totalUsd.toFixed(2),
+    availabilityStarts: PUBLIC_CONTENT_LASTMOD,
+    validFrom: PUBLIC_CONTENT_LASTMOD,
+    priceSpecification: {
+      "@type": "UnitPriceSpecification",
+      price: room.totalUsd.toFixed(2),
+      priceCurrency: "USD",
+      unitText: "per room per night including 14% tax",
+      valueAddedTaxIncluded: true,
+    },
+    itemOffered: {
+      "@type": ["HotelRoom", "Product"],
+      "@id": `${origin}${room.path}#room-type`,
+      identifier: `siwapalace.com-${room.slug}-room`,
+      name: room.nameEn,
+      alternateName: room.nameAr,
+      url: `${origin}${room.path}`,
+      image: socialImageUrl(),
+      containedInPlace: { "@id": `${origin}/#lodging` },
+      occupancy: {
+        "@type": "QuantitativeValue",
+        minValue: room.minGuests,
+        maxValue: room.maxGuests,
+        unitText: "guests",
+      },
+    },
+  };
+}
+
+/**
  * Factual lodging structured data. Rates are the owner-confirmed
  * per-room nightly totals including 14% tax, also shown as visible
  * text on the home and rooms pages. No self-serving aggregate rating
@@ -156,6 +203,7 @@ export function lodgingJsonLd() {
       {
         "@type": ["LodgingBusiness", "Hotel"],
         "@id": `${origin}/#lodging`,
+        identifier: "siwapalace.com",
         name: "Siwa Palace Eco-Lodge",
         alternateName: [...HOTEL_FACTS.alternateNames],
         url: `${origin}/`,
@@ -190,31 +238,7 @@ export function lodgingJsonLd() {
           "https://www.facebook.com/siwapalace/",
           "https://www.booking.com/hotel/eg/siwa-palace-lodge.html",
         ],
-        makesOffer: ROOM_TYPE_FACTS.map((room) => ({
-          "@type": "Offer",
-          name: `${room.nameEn} at Siwa Palace`,
-          url: `${origin}${room.path}`,
-          priceCurrency: "USD",
-          price: room.totalUsd.toFixed(2),
-          priceSpecification: {
-            "@type": "UnitPriceSpecification",
-            price: room.totalUsd.toFixed(2),
-            priceCurrency: "USD",
-            unitText: "per room per night including 14% tax",
-            valueAddedTaxIncluded: true,
-          },
-          itemOffered: {
-            "@type": "HotelRoom",
-            name: room.nameEn,
-            url: `${origin}${room.path}`,
-            occupancy: {
-              "@type": "QuantitativeValue",
-              minValue: room.minGuests,
-              maxValue: room.maxGuests,
-              unitText: "guests",
-            },
-          },
-        })),
+        makesOffer: ROOM_TYPE_FACTS.map((room) => roomOffer(room, origin)),
         potentialAction: {
           "@type": "ReserveAction",
           name: "Request a stay",
@@ -297,7 +321,9 @@ export function roomCategoriesJsonLd() {
       "@type": "ListItem",
       position: index + 1,
       item: {
-        "@type": "HotelRoom",
+        "@type": ["HotelRoom", "Product"],
+        "@id": `${origin}${room.path}#room-type`,
+        identifier: `siwapalace.com-${room.slug}-room`,
         name: room.nameEn,
         alternateName: room.nameAr,
         url: `${origin}${room.path}`,
@@ -309,19 +335,7 @@ export function roomCategoriesJsonLd() {
           maxValue: room.maxGuests,
           unitText: "guests",
         },
-        offers: {
-          "@type": "Offer",
-          url: `${origin}${room.path}`,
-          priceCurrency: "USD",
-          price: room.totalUsd.toFixed(2),
-          priceSpecification: {
-            "@type": "UnitPriceSpecification",
-            price: room.totalUsd.toFixed(2),
-            priceCurrency: "USD",
-            unitText: "per room per night including 14% tax",
-            valueAddedTaxIncluded: true,
-          },
-        },
+        offers: roomOffer(room, origin),
       },
     })),
   });
@@ -334,8 +348,9 @@ export function roomTypeJsonLd(slug: string) {
   const origin = siteOrigin();
   return jsonLdScript({
     "@context": "https://schema.org",
-    "@type": "HotelRoom",
+    "@type": ["HotelRoom", "Product"],
     "@id": `${origin}${room.path}#room-type`,
+    identifier: `siwapalace.com-${room.slug}-room`,
     name: room.nameEn,
     alternateName: room.nameAr,
     url: `${origin}${room.path}`,
@@ -347,19 +362,7 @@ export function roomTypeJsonLd(slug: string) {
       maxValue: room.maxGuests,
       unitText: "guests",
     },
-    offers: {
-      "@type": "Offer",
-      url: `${origin}${room.path}`,
-      priceCurrency: "USD",
-      price: room.totalUsd.toFixed(2),
-      priceSpecification: {
-        "@type": "UnitPriceSpecification",
-        price: room.totalUsd.toFixed(2),
-        priceCurrency: "USD",
-        unitText: "per room per night including 14% tax",
-        valueAddedTaxIncluded: true,
-      },
-    },
+    offers: roomOffer(room, origin),
   });
 }
 
