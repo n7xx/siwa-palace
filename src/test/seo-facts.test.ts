@@ -181,7 +181,7 @@ describe("SEO AEO verified facts", () => {
     expect(schema).toContain('"checkoutTime":"12:00"');
   });
 
-  it("keeps Google Hotels schema valid for hotel and room offers", () => {
+  it("keeps home hotel schema factual without Google Hotels makesOffer", () => {
     const lodging = JSON.parse(lodgingJsonLd().children) as {
       "@graph": Record<string, unknown>[];
     };
@@ -189,15 +189,11 @@ describe("SEO AEO verified facts", () => {
       JSON.stringify(entry["@type"]).includes("Hotel"),
     );
     expect(hotel?.["identifier"]).toBe("siwapalace.com");
-    const makesOffer = hotel?.["makesOffer"] as Record<string, unknown>[];
-    expect(makesOffer).toHaveLength(3);
-    for (const offer of makesOffer) {
-      expect(offer["priceCurrency"]).toBe("USD");
-      expect(offer["availabilityStarts"]).toBe("2026-12-26");
-      const itemOffered = offer["itemOffered"] as Record<string, unknown>;
-      expect(itemOffered["@type"]).toEqual(["HotelRoom", "Product"]);
-      expect(itemOffered["identifier"]).toContain("siwapalace.com-");
-    }
+    expect(hotel).not.toHaveProperty("makesOffer");
+    expect(hotel?.["priceRange"]).toBe("$39.90-$62.70");
+    expect(hotel?.["checkinTime"]).toBe("14:00");
+    expect(hotel?.["checkoutTime"]).toBe("12:00");
+    expect(hotel?.["numberOfRooms"]).toBe(15);
 
     const categories = JSON.parse(roomCategoriesJsonLd().children) as {
       itemListElement: { item: Record<string, unknown> }[];

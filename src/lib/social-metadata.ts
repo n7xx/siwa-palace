@@ -140,10 +140,10 @@ export function jsonLdScript(data: Record<string, unknown>) {
 }
 
 /**
- * Google Hotels validates Hotel.makesOffer as a priced Offer. The
- * itemOffered node therefore needs Product alongside HotelRoom, and
- * every Offer needs its currency and the date this published rate
- * became available. No live room availability is claimed.
+ * Room pages publish the owner-confirmed tax-inclusive nightly rate as
+ * an Offer. The home Hotel entity deliberately omits makesOffer:
+ * Google Hotels expects dated LodgingReservation pricing and a Price
+ * Feed identifier there, and neither is available or invented here.
  */
 function roomOffer(room: RoomTypeFact, origin: string) {
   return {
@@ -238,7 +238,6 @@ export function lodgingJsonLd() {
           "https://www.facebook.com/siwapalace/",
           "https://www.booking.com/hotel/eg/siwa-palace-lodge.html",
         ],
-        makesOffer: ROOM_TYPE_FACTS.map((room) => roomOffer(room, origin)),
         potentialAction: {
           "@type": "ReserveAction",
           name: "Request a stay",
