@@ -55,7 +55,20 @@ export function photoCaptionText(
   fallback: string,
 ): string {
   const text = importedText(record, lang).trim();
-  return text && !isGenericPhotoCaption(text) ? text : fallback;
+  if (!text || isGenericPhotoCaption(text)) return fallback;
+  // A caption stored only in English (for example "Rooms at Siwa Palace")
+  // falls back to English for Arabic and the extra languages. Showing it
+  // leaks untranslated text into alt attributes and visible captions, so
+  // use the localized descriptive fallback until a translation exists.
+  // Known catalog captions still pass: importedText returns their real
+  // translation, which differs from the stored English.
+  const ownText = isExtraLang(lang) ? "" : record[lang]?.trim();
+  const englishText = record.en?.trim();
+  if (lang !== "en" && !ownText && englishText && text === englishText) return fallback;
+  // Same leak in reverse: an Arabic-only caption on the English page.
+  const arabicText = record.ar?.trim();
+  if (lang === "en" && !englishText && arabicText && text === arabicText) return fallback;
+  return text;
 }
 
 export function listingValue(text: string, lang: SiteLang): string {
