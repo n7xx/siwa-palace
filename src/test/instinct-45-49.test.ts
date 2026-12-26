@@ -51,7 +51,7 @@ describe("Instinct 45-49", () => {
     expect(contact).toContain('aria-hidden="true" hidden');
     expect(contact).toContain("tabIndex={-1}");
     const gallery = read("src/routes/gallery.tsx");
-    expect(gallery).toContain('photoCaptionText(');
+    expect(gallery).toContain("photoCaptionText(");
     expect(gallery).toContain('lang === "en" && g.alt');
     const roomGallery = read("src/components/RoomPhotoGallery.tsx");
     expect(roomGallery).toContain('(lang === "en" ? photo.alt : "")');

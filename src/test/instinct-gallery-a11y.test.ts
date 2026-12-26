@@ -98,7 +98,7 @@ describe("visible English translated in Arabic", () => {
     expect(gallery).not.toContain("gal.illustrative");
     expect(gallery).not.toContain("room.photoBadge");
     // Owner alt is English-only; other languages use the category label.
-    expect(gallery).toContain('photoCaptionText(');
+    expect(gallery).toContain("photoCaptionText(");
     expect(gallery).toContain('lang === "en" && g.alt');
   });
 });
