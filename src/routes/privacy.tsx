@@ -13,19 +13,33 @@ export const Route = createFileRoute("/privacy")({
     meta: [
       ...brandImageMetadata(headLang(ctx?.match ?? {})),
       ...canonicalMetadata("/privacy", headLang(ctx?.match ?? {})).meta,
-      { title: "Privacy Policy | Siwa Palace Ecolodges Houses" },
+      {
+        title:
+          headLang(ctx?.match ?? {}) === "ar"
+            ? "سياسة الخصوصية | سيوة بالاس"
+            : "Privacy Policy | Siwa Palace Ecolodges Houses",
+      },
       {
         name: "description",
         content:
-          "How Siwa Palace Ecolodges Houses handles account, booking, and contact information shared through siwapalace.com.",
+          headLang(ctx?.match ?? {}) === "ar"
+            ? "إزاي سيوة بالاس بيتعامل مع معلومات الحساب والحجز والتواصل اللي بتتشارك من خلال siwapalace.com."
+            : "How Siwa Palace Ecolodges Houses handles account, booking, and contact information shared through siwapalace.com.",
       },
       ...pageSocialMetadata(
-        "Privacy Policy",
-        "How Siwa Palace Ecolodges Houses handles account, booking, and contact information shared through siwapalace.com.",
+        headLang(ctx?.match ?? {}) === "ar" ? "سياسة الخصوصية" : "Privacy Policy",
+        headLang(ctx?.match ?? {}) === "ar"
+          ? "إزاي سيوة بالاس بيتعامل مع معلومات الحساب والحجز والتواصل."
+          : "How Siwa Palace Ecolodges Houses handles account, booking, and contact information shared through siwapalace.com.",
       ),
     ],
     links: canonicalMetadata("/privacy", headLang(ctx?.match ?? {})).links,
-    scripts: [breadcrumbJsonLd("/privacy", "Privacy Policy")],
+    scripts: [
+      breadcrumbJsonLd(
+        "/privacy",
+        headLang(ctx?.match ?? {}) === "ar" ? "سياسة الخصوصية" : "Privacy Policy",
+      ),
+    ],
   }),
   component: () => <LegalPage kind="privacy" />,
 });

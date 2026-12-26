@@ -13,7 +13,7 @@ export function GuestPropertyBackdrop() {
       {photo && (
         <img
           src={galleryDisplayUrl(photo)}
-          alt={importedText(photo.caption, lang)}
+          alt={importedText(photo.caption, lang) || "Siwa Palace, Siwa Oasis"}
           className="absolute inset-0 h-full w-full object-cover"
           fetchPriority="high"
         />

@@ -2,6 +2,7 @@ import { useInterfaceCopy } from "@/lib/interface-copy";
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight } from "lucide-react";
 import type { Room } from "@/lib/types";
+import { langSearch } from "@/lib/lang-search";
 import { useI18n, pick } from "@/lib/i18n";
 import { useStore } from "@/lib/store-context";
 import { useCopy } from "@/lib/site-copy";
@@ -20,13 +21,14 @@ export function RoomCard({ room }: { room: Room }) {
       <Link
         to="/rooms/$roomId"
         params={{ roomId: room.id }}
+        search={langSearch(lang)}
         className="group relative block overflow-hidden"
       >
         {img ? (
           <img
             src={img.url}
             sizes="(max-width: 768px) 100vw, 33vw"
-            alt={pick(room.name, lang)}
+            alt={pick(room.name, lang) || c(`room.${room.category}`)}
             loading="lazy"
             className="aspect-[4/3] w-full object-cover transition-transform duration-700 motion-safe:group-hover:scale-[1.03]"
           />
@@ -39,7 +41,7 @@ export function RoomCard({ room }: { room: Room }) {
           {c(`room.${room.category}`)}
         </p>
         <h3 className="mt-3 font-display text-3xl">
-          <Link to="/rooms/$roomId" params={{ roomId: room.id }}>
+          <Link to="/rooms/$roomId" params={{ roomId: room.id }} search={langSearch(lang)}>
             {pick(room.name, lang) || c(`room.${room.category}`)}
           </Link>
         </h3>
@@ -77,7 +79,10 @@ export function RoomCard({ room }: { room: Room }) {
           <Button asChild variant="hospitality" className="h-14 w-full rounded-full text-base">
             <Link
               to="/book"
-              search={{ roomId: room.id }}
+              search={(prev: Record<string, unknown>) => ({
+                ...langSearch(lang)(prev),
+                roomId: room.id,
+              })}
               aria-label={`${c("stay.request")}: ${pick(room.name, lang) || c(`room.${room.category}`)}`}
             >
               {c("stay.request")} <ArrowUpRight aria-hidden className="rtl:-scale-x-100" />
@@ -87,6 +92,7 @@ export function RoomCard({ room }: { room: Room }) {
             <Link
               to="/rooms/$roomId"
               params={{ roomId: room.id }}
+              search={langSearch(lang)}
               aria-label={`${c("stay.details")}: ${pick(room.name, lang) || c(`room.${room.category}`)}`}
             >
               {c("stay.details")}

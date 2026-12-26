@@ -29,16 +29,30 @@ export const Route = createFileRoute("/about")({
     meta: [
       ...brandImageMetadata(headLang(ctx?.match ?? {})),
       ...canonicalMetadata("/about", headLang(ctx?.match ?? {})).meta,
-      { title: "About Siwa Palace | Eco Lodge in Siwa Oasis, Egypt" },
+      {
+        title:
+          headLang(ctx?.match ?? {}) === "ar"
+            ? "عن سيوة بالاس | فندق بيئي في واحة سيوة، مصر"
+            : "About Siwa Palace | Eco Lodge in Siwa Oasis, Egypt",
+      },
       {
         name: "description",
         content:
-          "Siwa Palace Ecolodges Houses is a lodge in Siwa Oasis, in Egypt's Western Desert, shaped by the oasis and its earthen building tradition.",
+          headLang(ctx?.match ?? {}) === "ar"
+            ? "سيوة بالاس فندق بيئي في واحة سيوة بالصحراء الغربية في مصر، مستوحى من طبيعة الواحة وتقليد البناء الطيني."
+            : "Siwa Palace Ecolodges Houses is a lodge in Siwa Oasis, in Egypt's Western Desert, shaped by the oasis and its earthen building tradition.",
       },
-      ...pageSocialMetadata("About Siwa Palace", "A lodge in Siwa Oasis, Egypt."),
+      ...pageSocialMetadata(
+        headLang(ctx?.match ?? {}) === "ar" ? "عن سيوة بالاس" : "About Siwa Palace",
+        headLang(ctx?.match ?? {}) === "ar"
+          ? "فندق بيئي في واحة سيوة، مصر."
+          : "A lodge in Siwa Oasis, Egypt.",
+      ),
     ],
     links: canonicalMetadata("/about", headLang(ctx?.match ?? {})).links,
-    scripts: [breadcrumbJsonLd("/about", "About")],
+    scripts: [
+      breadcrumbJsonLd("/about", headLang(ctx?.match ?? {}) === "ar" ? "عن الفندق" : "About"),
+    ],
   }),
   component: AboutPage,
 });

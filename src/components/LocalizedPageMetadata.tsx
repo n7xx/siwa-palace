@@ -11,6 +11,8 @@ import { dashboardCopyFor } from "@/lib/dashboard-copy";
 import { opsCopyFor } from "@/lib/ops-copy";
 import { supportChatCopy } from "@/lib/support-chat-copy";
 import { titleWithActiveTabBadge } from "@/lib/tab-badge";
+import { roomPreferenceCategory } from "@/lib/room-reference-media";
+import { factsText, ROOM_TYPE_FACTS } from "@/lib/seo-facts";
 
 /** Synchronize browser-visible metadata with the persisted interface preference. */
 export function LocalizedPageMetadata() {
@@ -75,10 +77,24 @@ export function LocalizedPageMetadata() {
     if (path.startsWith("/book/payment/")) label = bookingCopy(lang, "bk.pay.title");
     if (path.startsWith("/book/confirmation/")) label = bookingCopy(lang, "bk.conf.title");
     if (path.startsWith("/book/room/")) label = bookingCopy(lang, "bk.rate.title");
-    const room = path.startsWith("/rooms/") ? listedRoom(path.split("/")[2] ?? "") : undefined;
+    const roomId = path.startsWith("/rooms/") ? (path.split("/")[2] ?? "") : "";
+    const room = roomId ? listedRoom(roomId) : undefined;
+    const preference = roomId ? roomPreferenceCategory(roomId) : null;
+    const roomFact = preference
+      ? ROOM_TYPE_FACTS.find((entry) => entry.slug === preference)
+      : undefined;
     if (path.startsWith("/rooms/"))
-      label = room ? listingCopyFor(lang, room.key) : copyFor(lang, "stay.title");
-    const title = [label, interfaceCopy(lang, "Siwa Palace")].filter(Boolean).join(" — ");
+      label = roomFact
+        ? lang === "ar"
+          ? roomFact.nameAr
+          : lang === "en"
+            ? roomFact.nameEn
+            : copyFor(lang, `room.${roomFact.slug}`)
+        : room
+          ? listingCopyFor(lang, room.key)
+          : copyFor(lang, "stay.title");
+    const brand = roomFact && lang === "ar" ? "سيوة بالاس" : interfaceCopy(lang, "Siwa Palace");
+    const title = [label, brand].filter(Boolean).join(" — ");
     const synchronize = () => {
       const visibleTitle = titleWithActiveTabBadge(title);
       if (document.title !== visibleTitle) document.title = visibleTitle;
@@ -91,13 +107,15 @@ export function LocalizedPageMetadata() {
       }
       const localized = guestKeys[path]
         ? guestCopyFor(lang, guestKeys[path])
-        : room
-          ? listingCopyFor(lang, room.description)
-          : path === "/"
-            ? copyFor(lang, "stay.lead")
-            : path === "/gallery"
-              ? copyFor(lang, "gal.metaDescription")
-              : copyFor(lang, path.startsWith("/admin") ? "footer.owner" : "hero.lead");
+        : roomFact
+          ? factsText(lang).roomLine(roomFact)
+          : room
+            ? listingCopyFor(lang, room.description)
+            : path === "/"
+              ? copyFor(lang, "stay.lead")
+              : path === "/gallery"
+                ? copyFor(lang, "gal.metaDescription")
+                : copyFor(lang, path.startsWith("/admin") ? "footer.owner" : "hero.lead");
       // Some editorial keys have no extra-locale translation and resolve to
       // an empty string; never publish an empty description. The gallery
       // text is state-neutral owner-media wording, in SSR and after

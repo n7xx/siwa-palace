@@ -27,19 +27,30 @@ export const Route = createFileRoute("/gallery")({
     meta: [
       ...brandImageMetadata(headLang(ctx?.match ?? {})),
       ...canonicalMetadata("/gallery", headLang(ctx?.match ?? {})).meta,
-      { title: "Siwa Palace Photos | Hotel, Pool, Rooms & Siwa Oasis" },
+      {
+        title:
+          headLang(ctx?.match ?? {}) === "ar"
+            ? "صور سيوة بالاس | الفندق والغرف وواحة سيوة"
+            : "Siwa Palace Photos | Hotel, Pool, Rooms & Siwa Oasis",
+      },
       {
         name: "description",
         content:
-          "Photographs of Siwa Palace and Siwa Oasis: the hotel, pool, rooms, palm groves, salt lakes, springs and dunes.",
+          headLang(ctx?.match ?? {}) === "ar"
+            ? "صور سيوة بالاس وواحة سيوة: الفندق وحمام السباحة والغرف وبساتين النخيل وبحيرات الملح والعيون والكثبان."
+            : "Photographs of Siwa Palace and Siwa Oasis: the hotel, pool, rooms, palm groves, salt lakes, springs and dunes.",
       },
       ...pageSocialMetadata(
-        "Gallery — Siwa Palace",
-        "Photographs of Siwa Palace, its rooms and pool, and the Siwa Oasis landscapes around it.",
+        headLang(ctx?.match ?? {}) === "ar" ? "معرض صور سيوة بالاس" : "Gallery — Siwa Palace",
+        headLang(ctx?.match ?? {}) === "ar"
+          ? "صور سيوة بالاس وغرفه وحمام السباحة ومناظر واحة سيوة حوله."
+          : "Photographs of Siwa Palace, its rooms and pool, and the Siwa Oasis landscapes around it.",
       ),
     ],
     links: canonicalMetadata("/gallery", headLang(ctx?.match ?? {})).links,
-    scripts: [breadcrumbJsonLd("/gallery", "Gallery")],
+    scripts: [
+      breadcrumbJsonLd("/gallery", headLang(ctx?.match ?? {}) === "ar" ? "معرض الصور" : "Gallery"),
+    ],
   }),
   component: GalleryPage,
 });

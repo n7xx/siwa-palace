@@ -7,7 +7,7 @@ import {
   roomCategoriesJsonLd,
 } from "@/lib/social-metadata";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { PageShell, PageIntro } from "@/components/SiteChrome";
+import { langSearch, PageShell, PageIntro } from "@/components/SiteChrome";
 import { OwnerFigure } from "@/components/Editorial";
 import { RoomCard } from "@/components/RoomCard";
 import { RoomPhotoLink } from "@/components/RoomPhotoLink";
@@ -58,7 +58,10 @@ export const Route = createFileRoute("/rooms/")({
       ),
     ],
     links: canonicalMetadata("/rooms", headLang(ctx?.match ?? {})).links,
-    scripts: [breadcrumbJsonLd("/rooms", "Rooms"), roomCategoriesJsonLd()],
+    scripts: [
+      breadcrumbJsonLd("/rooms", headLang(ctx?.match ?? {}) === "ar" ? "الغرف" : "Rooms"),
+      roomCategoriesJsonLd(),
+    ],
   }),
   component: StayPage,
 });
@@ -130,12 +133,20 @@ function StayPage() {
                   <div className="flex flex-1 flex-col p-6">
                     <BedDouble className="text-copper" aria-hidden />
                     <h3 className="mt-3 font-display text-3xl">
-                      <Link to="/rooms/$roomId" params={{ roomId: `preference-${category}` }}>
+                      <Link
+                        to="/rooms/$roomId"
+                        params={{ roomId: `preference-${category}` }}
+                        search={langSearch(lang)}
+                      >
                         {c(`room.${category}`)}
                       </Link>
                     </h3>
                     <Button asChild variant="hospitality" className="mt-auto h-12 w-full">
-                      <Link to="/rooms/$roomId" params={{ roomId: `preference-${category}` }}>
+                      <Link
+                        to="/rooms/$roomId"
+                        params={{ roomId: `preference-${category}` }}
+                        search={langSearch(lang)}
+                      >
                         {c("room.viewPhotos")}
                         <ArrowUpRight aria-hidden />
                       </Link>
@@ -143,7 +154,11 @@ function StayPage() {
                     <Button asChild variant="link" className="mt-2 w-full">
                       <Link
                         to="/book"
-                        search={{ guests: i + 1, preference: category }}
+                        search={(prev: Record<string, unknown>) => ({
+                          ...langSearch(lang)(prev),
+                          guests: i + 1,
+                          preference: category,
+                        })}
                         aria-label={`${c("nav.enquire")}: ${c(`room.${category}`)}`}
                       >
                         {c("nav.enquire")}
@@ -198,7 +213,7 @@ function StayPage() {
             ))}
           </ol>
           <Button asChild variant="link" className="mt-8 h-12 px-0">
-            <Link to="/book">
+            <Link to="/book" search={langSearch(lang)}>
               {c("nav.enquire")} <ArrowUpRight aria-hidden className="rtl:-scale-x-100" />
             </Link>
           </Button>

@@ -59,7 +59,10 @@ export function brandImageMetadata(lang = "en") {
     { property: "og:image:height", content: "630" },
     {
       property: "og:image:alt",
-      content: "Aerial view of Siwa Palace ecolodge, palm groves and spring pool in Siwa Oasis",
+      content:
+        lang === "ar"
+          ? "منظر جوي لفندق سيوة بالاس وبساتين النخيل وحمام الينبوع في واحة سيوة"
+          : "Aerial view of Siwa Palace ecolodge, palm groves and spring pool in Siwa Oasis",
     },
     { property: "og:site_name", content: "Siwa Palace" },
     { property: "og:locale", content: locale },
@@ -75,7 +78,10 @@ export function brandImageMetadata(lang = "en") {
     { name: "twitter:image", content: url },
     {
       name: "twitter:image:alt",
-      content: "Aerial view of Siwa Palace ecolodge, palm groves and spring pool in Siwa Oasis",
+      content:
+        lang === "ar"
+          ? "منظر جوي لفندق سيوة بالاس وبساتين النخيل وحمام الينبوع في واحة سيوة"
+          : "Aerial view of Siwa Palace ecolodge, palm groves and spring pool in Siwa Oasis",
     },
   ];
 }
@@ -316,6 +322,42 @@ export function roomCategoriesJsonLd() {
         },
       },
     })),
+  });
+}
+
+/** One room type with its verified tax-inclusive direct booking offer. */
+export function roomTypeJsonLd(slug: string) {
+  const room = ROOM_TYPE_FACTS.find((entry) => entry.slug === slug);
+  if (!room) return null;
+  const origin = siteOrigin();
+  return jsonLdScript({
+    "@context": "https://schema.org",
+    "@type": "HotelRoom",
+    "@id": `${origin}${room.path}#room-type`,
+    name: room.nameEn,
+    alternateName: room.nameAr,
+    url: `${origin}${room.path}`,
+    image: socialImageUrl(),
+    containedInPlace: { "@id": `${origin}/#lodging` },
+    occupancy: {
+      "@type": "QuantitativeValue",
+      minValue: room.minGuests,
+      maxValue: room.maxGuests,
+      unitText: "guests",
+    },
+    offers: {
+      "@type": "Offer",
+      url: `${origin}${room.path}`,
+      priceCurrency: "USD",
+      price: room.totalUsd.toFixed(2),
+      priceSpecification: {
+        "@type": "UnitPriceSpecification",
+        price: room.totalUsd.toFixed(2),
+        priceCurrency: "USD",
+        unitText: "per room per night including 14% tax",
+        valueAddedTaxIncluded: true,
+      },
+    },
   });
 }
 

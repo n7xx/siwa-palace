@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { crawlerResponse, localePrefixRedirect } from "@/lib/security-headers.server";
-import { brandImageMetadata, canonicalMetadata, headLang } from "@/lib/social-metadata";
+import {
+  brandImageMetadata,
+  canonicalMetadata,
+  headLang,
+  roomTypeJsonLd,
+} from "@/lib/social-metadata";
+import { Route as RoomRoute } from "@/routes/rooms.$roomId";
+import { Route as AboutRoute } from "@/routes/about";
 import { factsFaq, factsText, ROOM_TYPE_FACTS } from "@/lib/seo-facts";
 
 describe("SEO AEO verified facts", () => {
@@ -62,5 +69,52 @@ describe("SEO AEO verified facts", () => {
     expect(llms).toContain("USD 39.90");
     expect(llms).not.toContain("+20 10 15899245");
     expect(llms).not.toContain("+20 15 15224444");
+  });
+
+  it("keeps room type title, description and schema specific in Arabic and English", () => {
+    const headFor = (lang: string) =>
+      (
+        RoomRoute as unknown as {
+          options: {
+            head: (ctx: unknown) => {
+              meta: { title?: string; name?: string; content?: string }[];
+              scripts: { children: string }[];
+            };
+          };
+        }
+      ).options.head({
+        params: { roomId: "preference-double" },
+        match: { search: { lang } },
+      });
+    const en = headFor("en");
+    const ar = headFor("ar");
+    expect(en.meta.find((entry) => entry.title)?.title).toContain("Double room at Siwa Palace");
+    expect(ar.meta.find((entry) => entry.title)?.title).toContain("غرفة مزدوجة في سيوة بالاس");
+    expect(ar.meta.find((entry) => entry.name === "description")?.content).toContain("51.30");
+    expect(en.scripts.map((entry) => entry.children).join(" ")).toContain('"HotelRoom"');
+    expect(roomTypeJsonLd("double")?.children).toContain('"price":"51.30"');
+  });
+
+  it("publishes Arabic SSR metadata beyond the home and rooms pages", () => {
+    const head = (
+      AboutRoute as unknown as {
+        options: {
+          head: (ctx: unknown) => { meta: { title?: string; name?: string; content?: string }[] };
+        };
+      }
+    ).options.head({ match: { search: { lang: "ar" } } });
+    expect(head.meta.find((entry) => entry.title)?.title).toContain("عن سيوة بالاس");
+    expect(head.meta.find((entry) => entry.name === "description")?.content).toContain("واحة سيوة");
+  });
+
+  it("explicitly allows Bing crawlers in robots while keeping private paths closed", async () => {
+    const robots = await crawlerResponse(
+      new Request("https://siwapalace.com/robots.txt"),
+      {},
+    )?.text();
+    expect(robots).toContain("User-agent: bingbot\nAllow: /");
+    expect(robots).toContain("User-agent: adidxbot\nAllow: /");
+    expect(robots).toContain("Disallow: /admin");
+    expect(robots).toContain("Sitemap: https://siwapalace.com/sitemap.xml");
   });
 });

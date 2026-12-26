@@ -35,7 +35,8 @@ describe("Instinct live-public fixes (#78, #83, #86, #89, #52, #91)", () => {
     expect(listed).toContain(
       'aria-label={`${c("stay.request")}: ${importedText(room.name, lang)}`}',
     );
-    expect(listed).toContain("search={{ roomId: room.id }}");
+    expect(listed).toContain("roomId: room.id");
+    expect(listed).toContain("langSearch(lang)");
     // Header primary, footer guest link and mobile dock stay for conversion.
     const chrome = source("src/components/SiteChrome.tsx");
     expect(chrome.match(/variant="hospitality"/g)).toHaveLength(2);
