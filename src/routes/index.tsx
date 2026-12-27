@@ -385,25 +385,19 @@ function HomePage() {
 
       {/* Full-bleed */}
       <section className="dunes-section relative h-[65vh] min-h-[440px] overflow-hidden">
-        {true ? (
-          <img
-            src={sandSea}
-            srcSet={`${sandSea768} 768w, ${sandSea} 1400w`}
-            sizes="100vw"
-            alt={c("place.dunes")}
-            loading="lazy"
-            decoding="async"
-            fetchPriority="low"
-            width={1400}
-            height={933}
-            className="absolute inset-0 h-full w-full object-cover"
-          />
-        ) : (
-          <div
-            aria-hidden
-            className="absolute inset-0 bg-[radial-gradient(circle_at_75%_20%,color-mix(in_oklch,var(--copper)_38%,transparent),transparent_42%),linear-gradient(135deg,var(--ink),var(--primary))]"
-          />
-        )}
+        <img
+          src={sandSea}
+          srcSet={`${sandSea768} 768w, ${sandSea} 1400w`}
+          sizes="100vw"
+          alt={c("place.dunes")}
+          loading="lazy"
+          decoding="async"
+          fetchPriority="low"
+          width={1400}
+          height={933}
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+
         <div className="hero-overlay absolute inset-0" />
         <div className="relative mx-auto flex h-full max-w-7xl flex-col justify-end px-5 pb-12 text-ink-foreground lg:px-8">
           <p className="text-xs uppercase tracking-[0.3em] text-sand">{c("place.dunes")}</p>
