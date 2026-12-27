@@ -153,9 +153,7 @@ export function jsonLdScript(data: Record<string, unknown>) {
  */
 function roomDescription(room: RoomTypeFact): string {
   const sleeps =
-    room.minGuests === room.maxGuests
-      ? "1 guest"
-      : `${room.minGuests} to ${room.maxGuests} guests`;
+    room.minGuests === room.maxGuests ? "1 guest" : `${room.minGuests} to ${room.maxGuests} guests`;
   return `${room.nameEn} (${room.nameAr}) at Siwa Palace Eco-Lodge in Siwa Oasis, Egypt. ${room.count} rooms of this type, sleeps ${sleeps}. USD ${room.totalUsd.toFixed(2)} per room per night including 14% tax. Book direct on the official website with a 25% deposit or full payment.`;
 }
 
