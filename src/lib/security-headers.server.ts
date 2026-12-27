@@ -364,6 +364,13 @@ export function crawlerResponse(
             "ChatGPT-User",
             "PerplexityBot",
             "Claude-SearchBot",
+            "GPTBot",
+            "ClaudeBot",
+            "Google-Extended",
+            "Applebot",
+            "Meta-ExternalAgent",
+            "DuckAssistBot",
+            "Amazonbot",
           ].flatMap((agent) => [
             `User-agent: ${agent}`,
             "Allow: /",
@@ -448,7 +455,7 @@ export function crawlerResponse(
             ? "Siwa Palace rooms in Siwa Oasis, Egypt"
             : "Siwa Palace in Siwa Oasis, Egypt";
       const image =
-        path === "/" || path === "/gallery"
+        path === "/" || path === "/gallery" || path === "/rooms" || roomFact
           ? `\n    <image:image><image:loc>${origin}/og-share-v3.jpg</image:loc><image:title>${imageTitle}</image:title></image:image>`
           : "";
       return languages.map((lang) => {
