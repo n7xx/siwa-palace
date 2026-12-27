@@ -106,7 +106,7 @@ describe("SEO AEO verified facts", () => {
     expect(sitemap).toContain("<loc>https://siwapalace.com/rooms/preference-double</loc>");
     expect(sitemap).toContain("<loc>https://siwapalace.com/rooms/preference-double?lang=ar</loc>");
     expect(sitemap).toContain("<loc>https://siwapalace.com/?lang=ar</loc>");
-    expect(sitemap).toContain("<lastmod>2026-12-26</lastmod>");
+    expect(sitemap).toContain("<lastmod>2026-12-27</lastmod>");
   });
 
   it("gives answer engines bilingual facts without a phone number", async () => {
@@ -201,9 +201,12 @@ describe("SEO AEO verified facts", () => {
     for (const entry of categories.itemListElement) {
       expect(entry.item["@type"]).toEqual(["HotelRoom", "Product"]);
       expect(entry.item["identifier"]).toContain("siwapalace.com-");
+      expect(String(entry.item["description"])).toContain("Siwa Palace Eco-Lodge");
+      expect(String(entry.item["description"])).toContain("including 14% tax");
+      expect(entry.item["brand"]).toEqual({ "@type": "Brand", name: "Siwa Palace" });
       const offers = entry.item["offers"] as Record<string, unknown>;
       expect(offers["priceCurrency"]).toBe("USD");
-      expect(offers["availabilityStarts"]).toBe("2026-12-26");
+      expect(offers["availabilityStarts"]).toBe("2026-12-27");
     }
 
     const roomType = JSON.parse(roomTypeJsonLd("double")?.children ?? "{}") as Record<
@@ -212,9 +215,12 @@ describe("SEO AEO verified facts", () => {
     >;
     expect(roomType["@type"]).toEqual(["HotelRoom", "Product"]);
     expect(roomType["identifier"]).toBe("siwapalace.com-double-room");
+    expect(String(roomType["description"])).toContain("Double room");
+    expect(String(roomType["description"])).toContain("USD 51.30");
+    expect(roomType["brand"]).toEqual({ "@type": "Brand", name: "Siwa Palace" });
     const roomOffers = roomType["offers"] as Record<string, unknown>;
     expect(roomOffers["priceCurrency"]).toBe("USD");
-    expect(roomOffers["availabilityStarts"]).toBe("2026-12-26");
+    expect(roomOffers["availabilityStarts"]).toBe("2026-12-27");
   });
 
   it("publishes Arabic FAQ metadata and breadcrumb in SSR", () => {
