@@ -259,7 +259,11 @@ function GalleryPage() {
               </div>
               <p className="text-sm tabular-nums text-muted-foreground">{group.items.length}</p>
             </div>
-            <div role="group" aria-label={group.title} className="columns-1 gap-4 sm:columns-2 lg:columns-3">
+            <div
+              role="group"
+              aria-label={group.title}
+              className="columns-1 gap-4 sm:columns-2 lg:columns-3"
+            >
               {group.items.map((it) => {
                 const i = items.indexOf(it);
                 return (
