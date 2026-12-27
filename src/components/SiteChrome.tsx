@@ -59,11 +59,12 @@ function ThemeToggle() {
 }
 
 export function BrandLogo({ className }: { className: string }) {
+  const { lang } = useI18n();
   return (
     <span className={`inline-grid shrink-0 place-items-center ${className}`}>
       <img
         src={brandLogo}
-        alt=""
+        alt={lang === "ar" ? "شعار سيوة بالاس" : "Siwa Palace logo"}
         className="h-full w-full rounded-md object-contain"
         width={80}
         height={80}
@@ -440,7 +441,7 @@ export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) 
           <Link to="/" search={langSearch(lang)} className="inline-flex items-center gap-4">
             <img
               src={brandLogo}
-              alt=""
+              alt={lang === "ar" ? "شعار سيوة بالاس" : "Siwa Palace logo"}
               width={80}
               height={80}
               loading="lazy"
