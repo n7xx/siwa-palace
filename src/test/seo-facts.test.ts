@@ -107,6 +107,8 @@ describe("SEO AEO verified facts", () => {
     expect(sitemap).toContain("<loc>https://siwapalace.com/rooms/preference-double?lang=ar</loc>");
     expect(sitemap).toContain("<loc>https://siwapalace.com/?lang=ar</loc>");
     expect(sitemap).toContain("<lastmod>2026-12-27</lastmod>");
+    expect(sitemap).toContain("<image:title>Double room at Siwa Palace, Siwa Oasis</image:title>");
+    expect(sitemap).toContain("<image:title>Siwa Palace rooms in Siwa Oasis, Egypt</image:title>");
   });
 
   it("gives answer engines bilingual facts without a phone number", async () => {
@@ -164,6 +166,9 @@ describe("SEO AEO verified facts", () => {
     expect(robots).toContain("User-agent: adidxbot\nAllow: /");
     expect(robots).toContain("User-agent: OAI-SearchBot\nAllow: /");
     expect(robots).toContain("User-agent: PerplexityBot\nAllow: /");
+    expect(robots).toContain("User-agent: GPTBot\nAllow: /");
+    expect(robots).toContain("User-agent: Google-Extended\nAllow: /");
+    expect(robots).toContain("User-agent: Meta-ExternalAgent\nAllow: /");
     expect(robots).toContain("Disallow: /admin");
     expect(robots).toContain("Sitemap: https://siwapalace.com/sitemap.xml");
   });
