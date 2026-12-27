@@ -75,7 +75,8 @@ export interface Booking {
  * Dashboard-managed gallery category. The slug is the stable identifier
  * media slots resolve through and never changes after creation; name and
  * description are localized owner text. Only active categories, in this
- * order, structure the website gallery.
+ * order, fill the website media slots; the public gallery shows only
+ * the curated home-impressions category.
  */
 export interface GalleryCategory {
   id: string;

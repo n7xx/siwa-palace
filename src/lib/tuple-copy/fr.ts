@@ -278,7 +278,7 @@ export const siteData = {
   "home.storyBody":
     "La vieille ville de Shali fut élevée au XIIIᵉ siècle en kershef, une boue salée qui durcit comme la pierre. En 1926, de fortes pluies ramollirent ses murs et les habitants s'installèrent plus bas — mais la technique demeure, gardant les intérieurs frais l'été et tièdes les nuits du désert.",
   "home.galleryEyebrow": "Impressions",
-  "home.galleryTitle": "Lumière, eau et terre",
+  "home.galleryTitle": "L’hôtel en images",
   "home.galleryCta": "Ouvrir la galerie",
   "home.destEyebrow": "La destination",
   "home.destTitle": "Autour de Siwa",

@@ -278,7 +278,7 @@ export const siteData = {
   "home.storyBody":
     "La città storica di Shali sorse nel XIII secolo in kershef, fango ricco di sale che si indurisce come pietra. Nel 1926 forti piogge ne ammorbidirono i muri e gli abitanti si spostarono a valle — ma la tecnica resiste, mantenendo gli interni freschi d'estate e tiepidi nelle notti del deserto.",
   "home.galleryEyebrow": "Impressioni",
-  "home.galleryTitle": "Luce, acqua e terra",
+  "home.galleryTitle": "L’hotel in immagini",
   "home.galleryCta": "Apri la galleria",
   "home.destEyebrow": "La destinazione",
   "home.destTitle": "Intorno a Siwa",

@@ -278,7 +278,7 @@ export const siteData = {
   "home.storyBody":
     "La histórica ciudad de Shali se levantó en el siglo XIII con kershef, barro salino que se endurece como la piedra. Las fuertes lluvias de 1926 ablandaron sus muros y los vecinos se mudaron más abajo, pero la técnica perdura: mantiene los interiores frescos en verano y templados en las noches del desierto.",
   "home.galleryEyebrow": "Impresiones",
-  "home.galleryTitle": "Luz, agua y tierra",
+  "home.galleryTitle": "El hotel en imágenes",
   "home.galleryCta": "Abrir la galería",
   "home.destEyebrow": "El destino",
   "home.destTitle": "Alrededor de Siwa",

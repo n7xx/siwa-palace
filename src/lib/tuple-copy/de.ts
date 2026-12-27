@@ -278,7 +278,7 @@ export const siteData = {
   "home.storyBody":
     "Siwas historische Stadt Shali entstand im 13. Jahrhundert aus Kershef, salzhaltigem Lehm, der hart wie Stein trocknet. Starke Regenfälle 1926 weichten die Mauern auf, und die Bewohner zogen in neue Häuser darunter — doch die Technik lebt weiter und hält Räume im Sommer kühl und in Wüstennächten warm.",
   "home.galleryEyebrow": "Eindrücke",
-  "home.galleryTitle": "Licht, Wasser und Erde",
+  "home.galleryTitle": "Das Hotel in Bildern",
   "home.galleryCta": "Galerie öffnen",
   "home.destEyebrow": "Das Reiseziel",
   "home.destTitle": "Rund um Siwa",
