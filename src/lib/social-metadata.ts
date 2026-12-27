@@ -145,6 +145,22 @@ export function jsonLdScript(data: Record<string, unknown>) {
  * Google Hotels expects dated LodgingReservation pricing and a Price
  * Feed identifier there, and neither is available or invented here.
  */
+/**
+ * Factual room-type description for Product structured data, built only
+ * from owner-confirmed facts. Search Console reported Product snippets
+ * missing description; no live availability, shipping, returns or
+ * price-valid-until date is claimed, because none is verified.
+ */
+function roomDescription(room: RoomTypeFact): string {
+  const sleeps =
+    room.minGuests === room.maxGuests
+      ? "1 guest"
+      : `${room.minGuests} to ${room.maxGuests} guests`;
+  return `${room.nameEn} (${room.nameAr}) at Siwa Palace Eco-Lodge in Siwa Oasis, Egypt. ${room.count} rooms of this type, sleeps ${sleeps}. USD ${room.totalUsd.toFixed(2)} per room per night including 14% tax. Book direct on the official website with a 25% deposit or full payment.`;
+}
+
+const ROOM_BRAND = { "@type": "Brand", name: "Siwa Palace" } as const;
+
 function roomOffer(room: RoomTypeFact, origin: string) {
   return {
     "@type": "Offer",
@@ -167,6 +183,8 @@ function roomOffer(room: RoomTypeFact, origin: string) {
       identifier: `siwapalace.com-${room.slug}-room`,
       name: room.nameEn,
       alternateName: room.nameAr,
+      description: roomDescription(room),
+      brand: ROOM_BRAND,
       url: `${origin}${room.path}`,
       image: socialImageUrl(),
       containedInPlace: { "@id": `${origin}/#lodging` },
@@ -325,6 +343,8 @@ export function roomCategoriesJsonLd() {
         identifier: `siwapalace.com-${room.slug}-room`,
         name: room.nameEn,
         alternateName: room.nameAr,
+        description: roomDescription(room),
+        brand: ROOM_BRAND,
         url: `${origin}${room.path}`,
         image: socialImageUrl(),
         containedInPlace: { "@id": `${origin}/#lodging` },
@@ -352,6 +372,8 @@ export function roomTypeJsonLd(slug: string) {
     identifier: `siwapalace.com-${room.slug}-room`,
     name: room.nameEn,
     alternateName: room.nameAr,
+    description: roomDescription(room),
+    brand: ROOM_BRAND,
     url: `${origin}${room.path}`,
     image: socialImageUrl(),
     containedInPlace: { "@id": `${origin}/#lodging` },
