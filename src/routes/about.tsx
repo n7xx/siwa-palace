@@ -20,7 +20,11 @@ import {
   resolveMediaItems,
   MEDIA_SLOTS,
 } from "@/lib/media";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, MapPin } from "lucide-react";
+import { useState } from "react";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { ownerAddressOrNull } from "@/lib/photo-credit";
+import type { GalleryItem } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 
 import { useInterfaceCopy } from "@/lib/interface-copy";
@@ -73,6 +77,23 @@ function AboutPage() {
   );
   const story = resolveMedia(data, MEDIA_SLOTS.aboutStory);
   const aboutPhotos = resolveMediaItems(data, MEDIA_SLOTS.aboutStory).slice(0, 5);
+  // Clicking an about photograph enlarges that same photograph in a
+  // lightbox here; it never navigates away to the gallery page.
+  const [lightboxPhoto, setLightboxPhoto] = useState<GalleryItem | null>(null);
+  const photoAlt = (photo: GalleryItem) =>
+    photoCaptionText(
+      photo.caption,
+      lang,
+      lang === "en" && photo.alt && !/\b(photo\s+\d+|hero)\s*$/i.test(photo.alt)
+        ? photo.alt
+        : c("about.title"),
+    );
+  const contact = data.settings.contact;
+  const mapUrl =
+    contact.mapUrl.startsWith("https://") &&
+    !contact.mapUrl.includes("29.181864308132,25.502430156557")
+      ? contact.mapUrl
+      : "https://www.google.com/maps/search/?api=1&query=Siwa+Palace+Eco-Lodge+Siwa+Oasis&query_place_id=ChIJT5-LFFOvehQRFcbLvtw2lMY";
 
   return (
     <PageShell overlay>
@@ -99,31 +120,40 @@ function AboutPage() {
           {aboutPhotos.length > 0 ? (
             <div className="grid grid-cols-2 gap-2" aria-label={c("about.title")}>
               {aboutPhotos.map((photo, index) => (
-                <img
+                <button
                   key={photo.id}
-                  src={galleryDisplayUrl(photo)}
-                  srcSet={gallerySrcSet(photo)}
-                  sizes="(max-width: 768px) 50vw, 25vw"
-                  alt={photoCaptionText(
-                    photo.caption,
-                    lang,
-                    lang === "en" && photo.alt && !/\b(photo\s+\d+|hero)\s*$/i.test(photo.alt)
-                      ? photo.alt
-                      : c("about.title"),
-                  )}
-                  className={`${index === 0 ? "col-span-2 aspect-[16/10]" : "aspect-[4/3]"} w-full object-cover`}
-                  loading="lazy"
-                  decoding="async"
-                />
+                  type="button"
+                  onClick={() => setLightboxPhoto(photo)}
+                  aria-label={`${c("gal.open")}: ${photoAlt(photo)}`}
+                  className={`${index === 0 ? "col-span-2" : ""} group block overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-copper`}
+                >
+                  <img
+                    src={galleryDisplayUrl(photo)}
+                    srcSet={gallerySrcSet(photo)}
+                    sizes="(max-width: 768px) 50vw, 25vw"
+                    alt={photoAlt(photo)}
+                    className={`${index === 0 ? "aspect-[16/10]" : "aspect-[4/3]"} w-full object-cover transition-transform duration-700 motion-safe:group-hover:scale-[1.03]`}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </button>
               ))}
             </div>
           ) : story ? (
-            <img
-              src={galleryDisplayUrl(story)}
-              alt={c("about.title")}
-              className="aspect-[4/5] w-full object-cover"
-              loading="lazy"
-            />
+            <button
+              type="button"
+              onClick={() => setLightboxPhoto(story)}
+              aria-label={`${c("gal.open")}: ${photoAlt(story)}`}
+              className="group block w-full overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-copper"
+            >
+              <img
+                src={galleryDisplayUrl(story)}
+                srcSet={gallerySrcSet(story)}
+                alt={photoAlt(story)}
+                className="aspect-[4/5] w-full object-cover transition-transform duration-700 motion-safe:group-hover:scale-[1.03]"
+                loading="lazy"
+              />
+            </button>
           ) : (
             <div className="grid aspect-[4/5] place-items-center bg-background p-10">
               <BrandLogo className="aspect-square w-4/5" />
@@ -194,8 +224,61 @@ function AboutPage() {
           </Button>
         </div>
       </section>
+      <section
+        id="location"
+        aria-labelledby="about-location-title"
+        className="mx-auto max-w-7xl scroll-mt-24 px-5 py-16 lg:px-8"
+      >
+        <div className="flex flex-wrap items-end justify-between gap-6 border-t border-border pt-10">
+          <div>
+            <p className="section-eyebrow">{c("contact.location")}</p>
+            <h2 id="about-location-title" className="mt-3 font-display text-4xl md:text-5xl">
+              {c("contact.location")}
+            </h2>
+            <p className="mt-4 flex items-start gap-2 text-lg text-foreground/80">
+              <MapPin className="mt-1 shrink-0 text-copper" size={20} aria-hidden />
+              <span>
+                {l("name")}
+                <br />
+                {ownerAddressOrNull(contact.address) ?? c("contact.locationBody")}
+              </span>
+            </p>
+          </div>
+          <Button asChild variant="hospitality" className="h-12">
+            <a href={mapUrl} target="_blank" rel="noreferrer">
+              {c("contact.map")}
+              <ArrowUpRight aria-hidden />
+            </a>
+          </Button>
+        </div>
+      </section>
       <HotelFactsSection />
       <GoogleReviews />
+      <Dialog
+        open={lightboxPhoto !== null}
+        onOpenChange={(open) => {
+          if (!open) setLightboxPhoto(null);
+        }}
+      >
+        <DialogContent className="max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-5xl gap-0 overflow-hidden bg-ink p-0 text-ink-foreground sm:max-h-[calc(100dvh-2rem)]">
+          {lightboxPhoto && (
+            <>
+              <DialogTitle className="sr-only">{photoAlt(lightboxPhoto)}</DialogTitle>
+              <DialogDescription className="sr-only">{photoAlt(lightboxPhoto)}</DialogDescription>
+              <img
+                src={galleryDisplayUrl(lightboxPhoto)}
+                srcSet={gallerySrcSet(lightboxPhoto)}
+                sizes="100vw"
+                alt={photoAlt(lightboxPhoto)}
+                className="max-h-[calc(100dvh-5rem)] w-full object-contain"
+              />
+              <p className="px-5 py-4 text-center text-sm text-ink-foreground/85">
+                {photoAlt(lightboxPhoto)}
+              </p>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </PageShell>
   );
 }

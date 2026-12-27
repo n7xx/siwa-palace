@@ -270,7 +270,7 @@ export const siteData = {
   "home.storyBody":
     "Siwa's historic town of Shali was raised in the 13th century from kershef, salt-rich mud that dries as hard as stone. Heavy rains in 1926 softened its walls, and the townspeople moved to new houses below — yet the technique endures, keeping interiors cool in summer and warm on desert nights.",
   "home.galleryEyebrow": "Impressions",
-  "home.galleryTitle": "Light, water and earth",
+  "home.galleryTitle": "The hotel in pictures",
   "home.galleryCta": "Open the gallery",
   "home.destEyebrow": "The destination",
   "home.destTitle": "Around Siwa",

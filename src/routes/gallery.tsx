@@ -14,11 +14,11 @@ import { useCopy } from "@/lib/site-copy";
 import { useStore } from "@/lib/store-context";
 import { Button } from "@/components/ui/button";
 import { ChevronLeft, ChevronRight, X, Play, Pause } from "lucide-react";
-import { useI18n, pick } from "@/lib/i18n";
+import { useI18n } from "@/lib/i18n";
 import { importedText, photoCaptionText, useListingCopy } from "@/lib/booking-listing-copy";
 import { isRenderableMediaUrl } from "@/lib/legacy-media";
 import { galleryDisplayUrl, gallerySrcSet, resolveMedia, MEDIA_SLOTS } from "@/lib/media";
-import { galleryCategoryLabel, groupGalleryItems } from "@/lib/gallery-categories";
+import { galleryCategoryLabel, galleryItemCategory } from "@/lib/gallery-categories";
 import { useGalleryAutoplay } from "@/hooks/use-gallery-autoplay";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 
@@ -63,7 +63,7 @@ interface Item {
   h?: number | undefined;
   alt: string;
   caption: string;
-  /** Owner items carry their dashboard category; the rest are supplementary. */
+  /** Curated owner items carry their dashboard category label. */
   kind: "owner" | "room";
   type?: "image" | "video";
   categoryLabel?: string;
@@ -74,8 +74,6 @@ interface DisplayGroup {
   description?: string;
   items: Item[];
 }
-/** "all", a gallery category id, or the trailing uncategorized group. */
-type Filter = string;
 
 function GalleryPage() {
   const ui = useInterfaceCopy();
@@ -83,7 +81,6 @@ function GalleryPage() {
   const l = useListingCopy();
   const { lang } = useI18n();
   const { data, refresh } = useStore();
-  const [filter, setFilter] = useState<Filter>("all");
   const [open, setOpen] = useState<number | null>(null);
   const [failedSrcs, setFailedSrcs] = useState<ReadonlySet<string>>(new Set());
   const retriedIds = useRef<ReadonlySet<string>>(new Set());
@@ -107,72 +104,56 @@ function GalleryPage() {
   // and return focus to the thumbnail on close like the Radix dialogs do.
   useFocusTrap(open !== null, lightboxRef);
 
-  // Owner photographs grouped and filtered by the dashboard gallery
-  // categories exactly as structured there: active categories in dashboard
-  // order, items in item order, uncategorized last. Room photographs are
-  // not gallery items, so they stay in their own supplementary group after
-  // the dashboard groups instead of inventing extra categories. No stock
-  // or reference imagery is mixed in.
-  const { ownerGroups, supplementaryGroups } = useMemo(() => {
-    const renderable = data.gallery.filter(
-      (g) => g.visible && isRenderableMediaUrl(galleryDisplayUrl(g)) && !g.isPlaceholder,
-    );
-    const ownerGroups: DisplayGroup[] = groupGalleryItems(data.galleryCategories, renderable).map(
-      (group) => {
-        const title = group.category
-          ? galleryCategoryLabel(group.category, lang)
-          : c("gal.uncategorized");
-        return {
-          key: group.category?.id ?? "uncategorized",
-          title,
-          ...(group.category && pick(group.category.description, lang)
-            ? { description: pick(group.category.description, lang) }
-            : {}),
-          items: group.items.map((g) => ({
-            id: g.id,
-            src: galleryDisplayUrl(g),
-            // g.alt is a single owner-typed string; only show it in
-            // English, other languages fall back to the category label
-            // instead of leaking English alt text.
-            alt: photoCaptionText(
-              g.caption,
-              lang,
-              (lang === "en" && g.alt && !/\b(photo\s+\d+|hero)\s*$/i.test(g.alt) ? g.alt : "") ||
-                `${title} - ${lang === "ar" ? "سيوة بالاس، واحة سيوة" : "Siwa Palace, Siwa Oasis"}`,
-            ),
-            caption: photoCaptionText(
-              g.caption,
-              lang,
+  // The public gallery shows the owner-selected set only: visible items
+  // assigned to the curated home-impressions category. Every other upload
+  // (other categories, uncategorized items and room photographs) stays in
+  // the dashboard / on its own page instead of flooding this gallery.
+  // Selecting a photograph for the gallery is done by assigning it to
+  // home-impressions in Admin -> Gallery; hiding it (visible off) or
+  // deactivating that category removes it here too.
+  const ownerGroups = useMemo<DisplayGroup[]>(() => {
+    const curated = data.gallery
+      .filter((g) => {
+        if (!g.visible || g.isPlaceholder || g.sample) return false;
+        if (!isRenderableMediaUrl(galleryDisplayUrl(g))) return false;
+        const category = galleryItemCategory(data.galleryCategories, g);
+        if (category) return category.slug === MEDIA_SLOTS.homeImpressions && category.active;
+        // Legacy payloads without category records resolve by slug alone.
+        return g.category === MEDIA_SLOTS.homeImpressions;
+      })
+      .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
+    if (curated.length === 0) return [];
+    const category = galleryItemCategory(data.galleryCategories, curated[0]!);
+    const title = category ? galleryCategoryLabel(category, lang) : c("home.galleryTitle");
+    return [
+      {
+        key: MEDIA_SLOTS.homeImpressions,
+        title,
+        items: curated.map((g) => ({
+          id: g.id,
+          src: galleryDisplayUrl(g),
+          srcSet: gallerySrcSet(g),
+          // g.alt is a single owner-typed string; only show it in
+          // English, other languages fall back to the group label
+          // instead of leaking English alt text.
+          alt: photoCaptionText(
+            g.caption,
+            lang,
+            (lang === "en" && g.alt && !/\b(photo\s+\d+|hero)\s*$/i.test(g.alt) ? g.alt : "") ||
               `${title} - ${lang === "ar" ? "سيوة بالاس، واحة سيوة" : "Siwa Palace, Siwa Oasis"}`,
-            ),
-            kind: "owner" as const,
-            type: g.type,
-            categoryLabel: title,
-          })),
-        };
+          ),
+          caption: photoCaptionText(
+            g.caption,
+            lang,
+            `${title} - ${lang === "ar" ? "سيوة بالاس، واحة سيوة" : "Siwa Palace, Siwa Oasis"}`,
+          ),
+          kind: "owner" as const,
+          type: g.type,
+          categoryLabel: title,
+        })),
       },
-    );
-    const ownerSrcs = new Set(ownerGroups.flatMap((group) => group.items.map((i) => i.src)));
-    const roomPhotos: Item[] = data.rooms
-      .filter((room) => room.active && !room.isTest)
-      .flatMap((room) =>
-        room.images
-          .filter((photo) => isRenderableMediaUrl(photo.url) && !photo.isPlaceholder)
-          .map((photo) => ({
-            id: `${room.id}-${photo.id}`,
-            src: photo.url,
-            alt: importedText(room.name, lang) || c("room.photos"),
-            caption: importedText(room.name, lang),
-            kind: "room" as const,
-          })),
-      )
-      .filter((item) => !ownerSrcs.has(item.src));
-    const supplementaryGroups: DisplayGroup[] =
-      roomPhotos.length > 0
-        ? [{ key: "supplementary-rooms", title: c("room.photos"), items: roomPhotos }]
-        : [];
-    return { ownerGroups, supplementaryGroups };
-  }, [data.gallery, data.galleryCategories, data.rooms, lang, c]);
+    ];
+  }, [data.gallery, data.galleryCategories, lang, c]);
 
   const visibleGroups = (groups: DisplayGroup[]) =>
     groups
@@ -182,23 +163,9 @@ function GalleryPage() {
       }))
       .filter((group) => group.items.length > 0);
   const ownerVisible = visibleGroups(ownerGroups);
-  const supplementaryVisible = visibleGroups(supplementaryGroups);
-  const displayedGroups =
-    filter === "all"
-      ? [...ownerVisible, ...supplementaryVisible]
-      : ownerVisible.filter((group) => group.key === filter);
+  const displayedGroups = ownerVisible;
   const items = displayedGroups.flatMap((group) => group.items);
-  const visibleCount =
-    ownerVisible.reduce((sum, group) => sum + group.items.length, 0) +
-    supplementaryVisible.reduce((sum, group) => sum + group.items.length, 0);
-  // A category deactivated or emptied while selected must not strand the
-  // visitor on an empty filter.
-  useEffect(() => {
-    if (filter !== "all" && !ownerVisible.some((group) => group.key === filter)) {
-      setFilter("all");
-      setOpen(null);
-    }
-  }, [filter, ownerVisible]);
+  const visibleCount = ownerVisible.reduce((sum, group) => sum + group.items.length, 0);
   const photograph = resolveMedia(data, MEDIA_SLOTS.hero);
 
   const step = useCallback(
@@ -276,35 +243,6 @@ function GalleryPage() {
             {visibleCount} · {c("nav.gallery")}
           </p>
         </div>
-        {ownerVisible.length > 0 && (
-          <div className="mb-8 flex flex-wrap gap-2" role="group" aria-label={c("nav.gallery")}>
-            <Button
-              variant={filter === "all" ? "default" : "outline"}
-              aria-pressed={filter === "all"}
-              onClick={() => {
-                setOpen(null);
-                setFilter("all");
-              }}
-              className="h-11"
-            >
-              {c("gal.all")}
-            </Button>
-            {ownerVisible.map((group) => (
-              <Button
-                key={group.key}
-                variant={filter === group.key ? "default" : "outline"}
-                aria-pressed={filter === group.key}
-                onClick={() => {
-                  setOpen(null);
-                  setFilter(group.key);
-                }}
-                className="h-11"
-              >
-                {group.title}
-              </Button>
-            ))}
-          </div>
-        )}
         {items.length === 0 && (
           <p className="border-y border-border py-12 text-muted-foreground">{c("gal.awaiting")}</p>
         )}
@@ -321,7 +259,11 @@ function GalleryPage() {
               </div>
               <p className="text-sm tabular-nums text-muted-foreground">{group.items.length}</p>
             </div>
-            <div className="columns-1 gap-4 sm:columns-2 lg:columns-3">
+            <div
+              role="group"
+              aria-label={group.title}
+              className="columns-1 gap-4 sm:columns-2 lg:columns-3"
+            >
               {group.items.map((it) => {
                 const i = items.indexOf(it);
                 return (

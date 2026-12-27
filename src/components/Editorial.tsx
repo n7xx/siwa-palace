@@ -17,9 +17,9 @@ import type { GalleryItem } from "@/lib/types";
 import { galleryDisplayUrl, gallerySrcSet } from "@/lib/media";
 import { photoCaptionText } from "@/lib/booking-listing-copy";
 import { PlaceholderImage } from "./PlaceholderImage";
-import kershef540 from "@/assets/siwa-kershef-540.webp";
-import kershef720 from "@/assets/siwa-kershef-720.webp";
-import kershef900 from "@/assets/siwa-kershef.webp";
+import kershef540 from "@/assets/siwa-kershef-clear-540.webp";
+import kershef720 from "@/assets/siwa-kershef-clear-720.webp";
+import kershef900 from "@/assets/siwa-kershef-clear.webp";
 
 /**
  * Owner-curated photograph with a neutral caption. Replaces the former

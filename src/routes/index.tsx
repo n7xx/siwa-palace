@@ -17,6 +17,7 @@ import {
   gallerySrcSet,
   ownerMediaPool,
   resolveMedia,
+  resolveMediaItems,
   MEDIA_SLOTS,
 } from "@/lib/media";
 import { RoomCard } from "@/components/RoomCard";
@@ -29,6 +30,10 @@ import { importedText, photoCaptionText, useListingCopy } from "@/lib/booking-li
 import { listedRoom } from "@/lib/booking-listing";
 import heroDesktop from "@/assets/hero-aerial-desktop.webp";
 import heroMobile from "@/assets/hero-aerial-mobile.webp";
+import welcomeOld from "@/assets/siwa-welcome-old-oasis.webp";
+import welcomeOld768 from "@/assets/siwa-welcome-old-oasis-768.webp";
+import sandSea from "@/assets/siwa-great-sand-sea-golden-rippled.webp";
+import sandSea768 from "@/assets/siwa-great-sand-sea-golden-rippled-768.webp";
 
 export const Route = createFileRoute("/")({
   head: (ctx) => ({
@@ -92,7 +97,12 @@ function HomePage() {
     MEDIA_SLOTS.rooms,
     MEDIA_SLOTS.hero,
   ]);
-  const ownerImpressions = curated.slice(0, 5);
+  // Impressions are the owner-selected home-impressions set only. Falling
+  // back to the wider pool mixed in about/rooms/hero photographs whose
+  // captions then described a different subject (water, sand, food).
+  const ownerImpressions = resolveMediaItems(data, MEDIA_SLOTS.homeImpressions)
+    .filter((img) => !img.sample && galleryDisplayUrl(img))
+    .slice(0, 5);
   const storyPhotos = ownerMediaPool(data, [
     MEDIA_SLOTS.aboutStory,
     MEDIA_SLOTS.homeImpressions,
@@ -230,7 +240,9 @@ function HomePage() {
                 <figure>
                   <div className="aspect-[4/3] overflow-hidden rounded-2xl bg-secondary">
                     <img
-                      src={galleryDisplayUrl(ownerWelcome)}
+                      src={welcomeOld}
+                      srcSet={`${welcomeOld768} 768w, ${welcomeOld} 1200w`}
+                      sizes="(max-width: 1024px) 100vw, 50vw"
                       alt={photoCaptionText(ownerWelcome.caption, lang, c("home.introTitle"))}
                       loading="lazy"
                       decoding="async"
@@ -373,25 +385,19 @@ function HomePage() {
 
       {/* Full-bleed */}
       <section className="dunes-section relative h-[65vh] min-h-[440px] overflow-hidden">
-        {dunesPhoto && galleryDisplayUrl(dunesPhoto) ? (
-          <img
-            src={galleryDisplayUrl(dunesPhoto)}
-            srcSet={gallerySrcSet(dunesPhoto)}
-            sizes="100vw"
-            alt={photoCaptionText(dunesPhoto.caption, lang, c("place.dunes"))}
-            loading="lazy"
-            decoding="async"
-            fetchPriority="low"
-            width={1400}
-            height={933}
-            className="absolute inset-0 h-full w-full object-cover"
-          />
-        ) : (
-          <div
-            aria-hidden
-            className="absolute inset-0 bg-[radial-gradient(circle_at_75%_20%,color-mix(in_oklch,var(--copper)_38%,transparent),transparent_42%),linear-gradient(135deg,var(--ink),var(--primary))]"
-          />
-        )}
+        <img
+          src={sandSea}
+          srcSet={`${sandSea768} 768w, ${sandSea} 1400w`}
+          sizes="100vw"
+          alt={c("place.dunes")}
+          loading="lazy"
+          decoding="async"
+          fetchPriority="low"
+          width={1400}
+          height={933}
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+
         <div className="hero-overlay absolute inset-0" />
         <div className="relative mx-auto flex h-full max-w-7xl flex-col justify-end px-5 pb-12 text-ink-foreground lg:px-8">
           <p className="text-xs uppercase tracking-[0.3em] text-sand">{c("place.dunes")}</p>
@@ -492,11 +498,11 @@ function HomePage() {
                     to="/gallery"
                     search={langSearch(lang)}
                     className="impression-image group relative overflow-hidden rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-copper"
-                    aria-label={`${photoCaptionText(img.caption, lang, c("home.galleryTitle"))} - ${l("allPhotos")}`}
+                    aria-label={`${photoCaptionText(img.caption, lang, l("photos"))} - ${l("allPhotos")}`}
                   >
                     <img
                       src={galleryDisplayUrl(img)}
-                      alt={photoCaptionText(img.caption, lang, c("home.galleryTitle"))}
+                      alt={photoCaptionText(img.caption, lang, l("photos"))}
                       loading="lazy"
                       decoding="async"
                       fetchPriority="low"
@@ -504,7 +510,7 @@ function HomePage() {
                     />
                     <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-ink/85 via-ink/35 to-transparent px-4 pb-4 pt-12 text-ink-foreground">
                       <span className="text-sm font-medium leading-snug">
-                        {photoCaptionText(img.caption, lang, c("home.galleryTitle"))}
+                        {photoCaptionText(img.caption, lang, l("photos"))}
                       </span>
                       <span className="grid size-9 shrink-0 place-items-center rounded-full bg-ink/60"></span>
                     </span>

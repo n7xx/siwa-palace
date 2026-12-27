@@ -24,9 +24,9 @@ describe("footer headings and kershef photography", () => {
     const home = read("src/routes/index.tsx");
     const sources = read("src/routes/image-sources.tsx");
 
-    expect(editorial).toContain("siwa-kershef-540.webp");
-    expect(editorial).toContain("siwa-kershef-720.webp");
-    expect(editorial).toContain("siwa-kershef.webp");
+    expect(editorial).toContain("siwa-kershef-clear-540.webp");
+    expect(editorial).toContain("siwa-kershef-clear-720.webp");
+    expect(editorial).toContain("siwa-kershef-clear.webp");
     expect(editorial).toContain("width={900}");
     expect(editorial).toContain("height={1200}");
     expect(about).toContain("<KershefFigure");

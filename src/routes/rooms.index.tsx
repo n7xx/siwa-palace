@@ -110,8 +110,6 @@ function StayPage() {
         {photograph ? l("photos") : ""}
       </p>
 
-      <HotelFactsSection />
-
       {rooms.length === 0 && (
         <section className="mx-auto max-w-7xl px-5 py-16 lg:px-8">
           <p className="section-eyebrow">{c("req.room")}</p>
@@ -200,6 +198,8 @@ function StayPage() {
           </div>
         </section>
       )}
+
+      <HotelFactsSection />
 
       <section className="mx-auto grid max-w-7xl items-center gap-12 px-5 py-20 md:grid-cols-12 lg:px-8">
         <div className="md:col-span-6">
