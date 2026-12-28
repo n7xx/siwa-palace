@@ -447,7 +447,7 @@ export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) 
               loading="lazy"
               decoding="async"
               fetchPriority="low"
-              className="h-20 w-20 object-contain"
+              className="h-20 w-20 shrink-0 object-contain"
             />
             <div>
               <p className="font-display text-3xl">{ui("Siwa Palace")}</p>
@@ -608,7 +608,7 @@ export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) 
             target="_blank"
             rel="noopener noreferrer"
             aria-label={`${c("footer.developedBy")} 4 Creative — Facebook`}
-            className="group inline-flex min-h-11 items-center gap-3 rounded-lg px-2 py-1 transition-colors hover:bg-footer-accent/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-footer-accent"
+            className="group inline-flex min-h-11 max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-lg px-2 py-1 text-center transition-colors hover:bg-footer-accent/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-footer-accent"
           >
             <Heart
               aria-hidden
@@ -627,7 +627,7 @@ export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) 
               loading="lazy"
               decoding="async"
               fetchPriority="low"
-              className="h-11 w-auto object-contain transition-transform duration-300 group-hover:scale-[1.04]"
+              className="h-10 w-auto max-w-16 shrink-0 object-contain transition-transform duration-300 group-hover:scale-[1.04] sm:h-11"
             />
           </a>
         </div>

@@ -1360,7 +1360,12 @@ html[dir="rtl"] * {
   }
 }
 
-/* Instinct mobile audit batch */
+/* Instinct mobile audit batch. Layered as base so Tailwind utilities
+   (h-full on card photos, h-11 on the footer logo, text sizes) always
+   win over these defaults on phones, including iOS Safari. Unlayered
+   rules here previously overrode utilities and left empty space under
+   card photos and blew the 4 Creative logo up to its natural size. */
+@layer base {
 @media (max-width: 767px) {
   body {
     padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
@@ -1398,8 +1403,8 @@ html[dir="rtl"] * {
   }
   img {
     max-width: 100%;
-    height: auto;
   }
+}
 }
 .money,
 [data-money] {
