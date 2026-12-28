@@ -11,7 +11,16 @@ import { useCopy } from "@/lib/site-copy";
 import { ContactForm } from "@/components/ContactForm";
 import { SupportChatEntry } from "@/components/SupportChatEntry";
 import { Button } from "@/components/ui/button";
-import { MapPin, Globe, ArrowUpRight, Mail, Instagram, Facebook, Phone } from "lucide-react";
+import {
+  MapPin,
+  Globe,
+  ArrowUpRight,
+  Mail,
+  Instagram,
+  Facebook,
+  Phone,
+  MessageCircle,
+} from "lucide-react";
 import { useStore } from "@/lib/store-context";
 import { useInterfaceCopy } from "@/lib/interface-copy";
 import { ownerAddressOrNull } from "@/lib/photo-credit";
@@ -142,6 +151,18 @@ function ContactPage() {
                 {ct.phone && (
                   <a className="flex min-h-11 items-center gap-3 text-sm" href={`tel:${ct.phone}`}>
                     <Phone className="size-4 shrink-0 text-primary" aria-hidden />
+                    <bdi>{ct.phone}</bdi>
+                  </a>
+                )}
+                {ct.phone && (
+                  <a
+                    className="flex min-h-11 items-center gap-3 text-sm"
+                    href={`https://wa.me/${ct.phone.replace(/[^0-9]/g, "")}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <MessageCircle className="size-4 shrink-0 text-primary" aria-hidden />
+                    <span>WhatsApp</span>
                     <bdi>{ct.phone}</bdi>
                   </a>
                 )}

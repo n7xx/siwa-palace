@@ -4,8 +4,10 @@
  * Owner-confirmed on 2026-12-21: 15 rooms (5 Single, 5 Double,
  * 5 Triple), priced per room per night in USD plus 14% tax.
  * Google rating 4.9 from 236 reviews, last checked 2026-12-28.
- * No phone number is published here: two different numbers are on
- * record and the owner has not confirmed which is official.
+ * Official phone settled 2026-12-28: +20 10 15899245 appears on the
+ * hotel Instagram (siwa_palace), Google Travel, Wanderlog and Nubia
+ * Tours with the same address. The other numbers on record have no
+ * confirmed official live source.
  */
 export const HOTEL_FACTS = {
   name: "Siwa Palace",
@@ -24,6 +26,7 @@ export const HOTEL_FACTS = {
   country: "EG",
   latitude: 29.18165,
   longitude: 25.502354,
+  telephone: "+20 10 15899245",
   totalRooms: 15,
   taxPercent: 14,
   depositPercent: 25,

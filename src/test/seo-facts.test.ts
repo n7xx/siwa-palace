@@ -126,7 +126,7 @@ describe("SEO AEO verified facts", () => {
     expect(llms).toContain("سيوة بالاس");
     expect(llms).toContain("https://siwapalace.com/rooms?lang=ar");
     expect(llms).toContain("USD 39.90");
-    expect(llms).not.toContain("+20 10 15899245");
+    expect(llms).toContain("+20 10 15899245");
     expect(llms).not.toContain("+20 15 15224444");
   });
 

@@ -19,6 +19,7 @@ import {
   CalendarDays,
   Info,
   Heart,
+  MessageCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ALL_LANGUAGES, useI18n } from "@/lib/i18n";
@@ -548,6 +549,20 @@ export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) 
               <li>
                 <a href={`tel:${ct.phone}`} className={footerLink}>
                   <Phone aria-hidden className="size-4 shrink-0 text-footer-accent" />
+                  <bdi>{ct.phone}</bdi>
+                </a>
+              </li>
+            )}
+            {ct.phone && (
+              <li>
+                <a
+                  href={`https://wa.me/${ct.phone.replace(/[^0-9]/g, "")}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={footerLink}
+                >
+                  <MessageCircle aria-hidden className="size-4 shrink-0 text-footer-accent" />
+                  <span>WhatsApp</span>
                   <bdi>{ct.phone}</bdi>
                 </a>
               </li>
