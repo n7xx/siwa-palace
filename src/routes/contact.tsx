@@ -11,7 +11,16 @@ import { useCopy } from "@/lib/site-copy";
 import { ContactForm } from "@/components/ContactForm";
 import { SupportChatEntry } from "@/components/SupportChatEntry";
 import { Button } from "@/components/ui/button";
-import { MapPin, Globe, ArrowUpRight, Mail, Instagram, Facebook, Phone, MessageCircle } from "lucide-react";
+import {
+  MapPin,
+  Globe,
+  ArrowUpRight,
+  Mail,
+  Instagram,
+  Facebook,
+  Phone,
+  MessageCircle,
+} from "lucide-react";
 import { useStore } from "@/lib/store-context";
 import { useInterfaceCopy } from "@/lib/interface-copy";
 import { ownerAddressOrNull } from "@/lib/photo-credit";

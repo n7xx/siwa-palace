@@ -8,7 +8,13 @@ describe("official phone and clean welcome image", () => {
   it("publishes the settled phone in facts, schema and site defaults", () => {
     expect(HOTEL_FACTS.telephone).toBe("+20 10 15899245");
     expect(defaultApiSiteSettings().contact.phone).toBe("+20 10 15899245");
-    const parsed = parseApiSiteData({ settings: { contact_phone: "" }, content: [], faqs: [], gallery: [], galleryCategories: [] });
+    const parsed = parseApiSiteData({
+      settings: { contact_phone: "" },
+      content: [],
+      faqs: [],
+      gallery: [],
+      galleryCategories: [],
+    });
     expect(parsed.settings.contact.phone).toBe("+20 10 15899245");
     expect(JSON.stringify(lodgingJsonLd())).toContain("+20 10 15899245");
   });
