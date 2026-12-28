@@ -4,7 +4,7 @@ import { usePriceDisplay } from "@/lib/use-price-display";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { PageShell } from "@/components/SiteChrome";
 import { useI18n, pick } from "@/lib/i18n";
-import { formatNumber } from "@/lib/locales";
+import { formatNumber, formatPercent } from "@/lib/locales";
 import { useBooking } from "@/lib/booking/db";
 import {
   categoryAvailability,
@@ -179,7 +179,7 @@ function RatePage() {
                             ? bc("bk.rate.payAtProperty")
                             : plan.payment === "full_prepay"
                               ? bc("bk.rate.fullPrepay")
-                              : `\u2066${effectiveDepositPercent(cat, plan)}%\u2069 ${bc("bk.rate.deposit")}`}
+                              : `${formatPercent(lang, effectiveDepositPercent(cat, plan))} ${bc("bk.rate.deposit")}`}
                         </span>
                       </div>
                     </div>

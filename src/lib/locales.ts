@@ -104,6 +104,13 @@ export function intlLocale(lang: SiteLang): string {
 }
 
 /** Locale-aware number for counts and amounts shown in the dashboard. */
+export function formatPercent(lang: SiteLang, percentValue: number): string {
+  return new Intl.NumberFormat(intlLocale(lang), {
+    style: "percent",
+    maximumFractionDigits: 2,
+  }).format(percentValue / 100);
+}
+
 export function formatNumber(
   lang: SiteLang,
   value: number,

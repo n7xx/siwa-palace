@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { PageShell } from "@/components/SiteChrome";
 import { FormError } from "@/components/FormError";
 import { useI18n, pick } from "@/lib/i18n";
+import { formatPercent } from "@/lib/locales";
 import { useBooking } from "@/lib/booking/db";
 import { effectiveDepositPercent, nightsBetween, pruneHolds, quote } from "@/lib/booking/engine";
 import { rememberGuestLookup } from "@/lib/booking/guest-lookup";
@@ -580,7 +581,7 @@ function CheckoutPage() {
                         <span className="font-medium">{bc("bk.payChoice.deposit")}</span>
                         <span className="mt-2 block text-lg font-semibold">
                           <bdi className="tabular-nums">{displayPrice(depositDueMinor)}</bdi> (
-                          <bdi dir="ltr">{depositPercent}%</bdi>)
+                          <bdi>{formatPercent(lang, depositPercent)}</bdi>)
                         </span>
                         <span className="mt-1 block text-xs text-muted-foreground">
                           {bc("bk.payChoice.depositNote")} {bc("bk.review.balance")}:{" "}
@@ -743,7 +744,8 @@ function CheckoutPage() {
                   </div>
                   <div className="flex justify-between font-medium text-copper">
                     <dt>
-                      <bdi dir="ltr">{price.discountPercent}%</bdi> {bc("bk.discount.off")}
+                      <bdi>{formatPercent(lang, price.discountPercent ?? 0)}</bdi>{" "}
+                      {bc("bk.discount.off")}
                     </dt>
                     <dd>
                       <bdi className="tabular-nums">-{displayPrice(price.discountMinor ?? 0)}</bdi>
@@ -759,7 +761,7 @@ function CheckoutPage() {
               </div>
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">
-                  {bc("bk.review.tax")} (<bdi dir="ltr">{price.taxPercent}%</bdi>)
+                  {bc("bk.review.tax")} (<bdi>{formatPercent(lang, price.taxPercent)}</bdi>)
                 </dt>
                 <dd>
                   <bdi className="tabular-nums">{displayPrice(price.taxMinor)}</bdi>
@@ -783,14 +785,14 @@ function CheckoutPage() {
                 <dt className="text-muted-foreground">{bc("bk.payChoice.title")}</dt>
                 <dd className="text-end font-medium">
                   {effectivePaymentChoice === "deposit"
-                    ? `${bc("bk.payChoice.deposit")} (\u2066${depositPercent}%\u2069)`
+                    ? `${bc("bk.payChoice.deposit")} (${formatPercent(lang, depositPercent)})`
                     : bc("bk.payChoice.full")}
                 </dd>
               </div>
               <div className="flex justify-between text-copper">
                 <dt>
                   {effectivePaymentChoice === "deposit"
-                    ? `${bc("bk.review.deposit")} (\u2066${depositPercent}%\u2069)`
+                    ? `${bc("bk.review.deposit")} (${formatPercent(lang, depositPercent)})`
                     : bc("bk.review.dueNowFull")}
                 </dt>
                 <dd>
@@ -810,7 +812,7 @@ function CheckoutPage() {
                 : bc("bk.rate.nonRefundable")}{" "}
               ·{" "}
               {effectivePaymentChoice === "deposit"
-                ? `\u2066${depositPercent}%\u2069 ${bc("bk.rate.deposit")}`
+                ? `${formatPercent(lang, depositPercent)} ${bc("bk.rate.deposit")}`
                 : bc("bk.rate.fullPrepay")}
             </p>
             <p className="mt-2 text-xs font-medium text-copper">{bc("bk.exactRoom.note")}</p>

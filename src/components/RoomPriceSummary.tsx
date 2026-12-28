@@ -3,6 +3,7 @@ import type { RoomCategory } from "@/lib/booking/types";
 import { headlineNightlyRateMinor } from "@/lib/booking/engine";
 import { formatMoney } from "@/lib/currency";
 import { useI18n } from "@/lib/i18n";
+import { formatPercent } from "@/lib/locales";
 import { useCopy } from "@/lib/site-copy";
 import { useBc } from "@/lib/booking/copy";
 import { DiscountBadge } from "./DiscountBadge";
@@ -76,13 +77,15 @@ export function RoomPriceSummary({
             </span>
           )}
           <span className="mt-1 block text-xs text-muted-foreground">
-            {lang === "ar" ? `شامل ضريبة ${taxPercent}%` : `Including ${taxPercent}% tax`}
+            {lang === "ar"
+              ? `شامل ضريبة ${formatPercent(lang, taxPercent)}`
+              : `Including ${formatPercent(lang, taxPercent)} tax`}
           </span>
         </p>
       ) : null}
       {(room.depositPercent ?? 0) > 0 && (
         <p className="mb-5 text-sm font-medium text-copper">
-          {bc("bk.rate.roomDeposit")}: <bdi dir="ltr">{room.depositPercent}%</bdi>
+          {bc("bk.rate.roomDeposit")}: <bdi>{formatPercent(lang, room.depositPercent ?? 0)}</bdi>
         </p>
       )}
     </div>

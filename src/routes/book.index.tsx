@@ -672,7 +672,7 @@ function BookPage() {
                       key={cat.id}
                       className="room-card booking-result-card overflow-hidden rounded-[1.75rem] border border-copper/25 bg-card shadow-[0_20px_44px_-20px_rgba(120,72,20,0.45)] transition-shadow"
                     >
-                      <div className="grid sm:grid-cols-[220px_minmax(0,1fr)] lg:grid-cols-[260px_minmax(0,1fr)]">
+                      <div className="grid sm:grid-cols-[220px_minmax(0,1fr)] lg:grid-cols-[300px_minmax(0,1fr)]">
                         <div className="group relative min-h-60 overflow-hidden bg-secondary sm:min-h-52">
                           {photo && (
                             <img
@@ -683,28 +683,35 @@ function BookPage() {
                             />
                           )}
                         </div>
-                        <div className="grid min-w-0 gap-5 p-5 lg:grid-cols-[minmax(0,1fr)_210px] lg:p-6">
-                          <div className="min-w-0">
+                        <div className="grid min-w-0 gap-5 p-5 lg:grid-cols-[minmax(0,1fr)_260px] lg:p-6">
+                          <div className="flex min-w-0 flex-col">
                             <div className="flex flex-wrap items-center gap-2">
                               <h3 className="font-display text-2xl lg:text-3xl">
                                 {pick(cat.name, lang)}
                               </h3>
                               <DiscountBadge category={cat} />
                             </div>
-                            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                            <p className="mt-2 max-w-[52ch] text-sm leading-relaxed text-muted-foreground">
                               {pick(cat.description, lang)}
                             </p>
-                            <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                              <BedDouble className="size-4 shrink-0 text-copper" aria-hidden />
+                            <ul className="mt-4 grid gap-x-4 gap-y-2 text-xs text-muted-foreground sm:grid-cols-2">
                               {[
                                 ownerLabel(lang, cat.beds),
                                 `${minOccupancyFor(cat)}–${cat.maxOccupancy}`,
                                 ...cat.amenities.map((a) => ownerLabel(lang, a)),
                               ]
                                 .filter(Boolean)
-                                .join(" · ")}
-                            </p>
-                            <p className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-primary">
+                                .map((item) => (
+                                  <li key={item} className="flex items-center gap-2">
+                                    <BedDouble
+                                      className="size-4 shrink-0 text-copper"
+                                      aria-hidden
+                                    />
+                                    {item}
+                                  </li>
+                                ))}
+                            </ul>
+                            <p className="mt-auto inline-flex items-center gap-2 pt-4 text-sm font-medium text-primary">
                               <span className="size-1.5 rounded-full bg-primary" aria-hidden />
                               <bdi className="tabular-nums">
                                 {formatNumber(lang, available)}

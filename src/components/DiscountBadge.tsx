@@ -4,6 +4,7 @@ import { advertisedDiscount, discountedRateMinor } from "@/lib/booking/engine";
 import type { RoomCategory } from "@/lib/booking/types";
 import { formatDate } from "@/lib/currency";
 import { useI18n } from "@/lib/i18n";
+import { formatPercent } from "@/lib/locales";
 import { usePriceDisplay } from "@/lib/use-price-display";
 
 /**
@@ -37,7 +38,7 @@ export function DiscountBadge({
     >
       <BadgePercent size={15} aria-hidden />
       <span>
-        <bdi dir="ltr">{discount.percent}%</bdi> {bc("bk.discount.off")}
+        <bdi>{formatPercent(lang, discount.percent)}</bdi> {bc("bk.discount.off")}
       </span>
       <span className="font-medium opacity-90">
         {bc("bk.discount.until")} {formatDate(discount.end, lang)}

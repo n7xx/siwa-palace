@@ -56,7 +56,7 @@ function PropertySectionNav() {
               asChild
               key={section.hash}
               variant="ghost"
-              className="property-section-link h-16 shrink-0 rounded-none px-0 hover:bg-transparent"
+              className="property-section-link h-11 shrink-0 rounded-none px-0 hover:bg-transparent"
             >
               <a
                 href={`#${section.hash}`}

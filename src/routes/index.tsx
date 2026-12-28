@@ -174,7 +174,7 @@ function HomePage() {
             <Button
               asChild
               variant="ghost"
-              className="h-auto gap-2 px-0 text-xs text-ink-foreground hover:bg-transparent hover:text-sand"
+              className="me-12 h-auto gap-2 px-0 text-xs text-ink-foreground hover:bg-transparent hover:text-sand min-[1368px]:me-0"
             >
               <Link to="/gallery" search={langSearch(lang)}>
                 {l("allPhotos")}
@@ -346,7 +346,7 @@ function HomePage() {
           </Button>
         </div>
         {rooms.length > 0 ? (
-          <div className="mt-10 grid gap-6 md:grid-cols-2">
+          <div className="rooms-three-grid mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 [&>*:last-child:nth-child(odd)]:sm:max-lg:col-span-2 [&>*:last-child:nth-child(odd)]:sm:max-lg:mx-auto [&>*:last-child:nth-child(odd)]:sm:max-lg:w-[calc(50%-0.75rem)]">
             {rooms.map((r) =>
               listedRoom(r.id) ? (
                 <ListedRoomCard key={r.id} room={r} />
