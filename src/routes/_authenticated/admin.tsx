@@ -515,7 +515,7 @@ function AdminShell({
         </div>
       </aside>
       <div className="min-w-0 flex-1">
-        <header className="admin-topbar sticky top-0 z-30 grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border bg-card/90 px-4 py-2.5 backdrop-blur lg:px-8">
+        <header className="admin-topbar sticky top-0 z-30 grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b border-border bg-card/90 px-3 py-2.5 sm:gap-3 sm:px-4 backdrop-blur lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <Button
               variant="ghost"
@@ -536,7 +536,7 @@ function AdminShell({
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
             <span className="hidden sm:inline-flex">
               <LiveIndicator />
             </span>
@@ -558,7 +558,7 @@ function AdminShell({
             >
               <Link to="/" title={t("admin.backToSite")} aria-label={t("admin.backToSite")}>
                 <ExternalLink aria-hidden />
-                <span className="hidden min-[400px]:inline">{t("admin.backToSite")}</span>
+                <span className="hidden min-[640px]:inline">{t("admin.backToSite")}</span>
               </Link>
             </Button>
             <Button
@@ -571,9 +571,11 @@ function AdminShell({
               className="min-h-11 shrink-0 px-2.5 text-muted-foreground md:hidden"
             >
               <LogOut aria-hidden />
-              <span className="hidden min-[480px]:inline">{dc("signOut")}</span>
+              <span className="hidden min-[640px]:inline">{dc("signOut")}</span>
             </Button>
-            <LanguageSwitcher />
+            <span className="shrink-0">
+              <LanguageSwitcher />
+            </span>
           </div>
         </header>
         <nav
