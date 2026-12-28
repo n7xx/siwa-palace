@@ -176,7 +176,7 @@ function StayPage() {
               {lang === "ar" ? "اختر غرفتك" : "Choose your room"}
             </h2>
           </div>
-          <div className="mt-9 grid gap-6 md:grid-cols-2">
+          <div className="rooms-three-grid mt-9 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 [&>*:last-child:nth-child(odd)]:sm:max-lg:col-span-2 [&>*:last-child:nth-child(odd)]:sm:max-lg:mx-auto [&>*:last-child:nth-child(odd)]:sm:max-lg:w-[calc(50%-0.75rem)]">
             {rooms.map((r) =>
               listedRoom(r.id) ? (
                 <ListedRoomCard key={r.id} room={r} />

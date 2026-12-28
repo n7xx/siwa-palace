@@ -289,10 +289,12 @@ function RoomDetail() {
               <p className="mt-6 leading-relaxed text-muted-foreground">
                 {c("room.preferenceNote")}
               </p>
-              <RoomTypeAvailability
-                capacity={preference === "single" ? 1 : preference === "double" ? 2 : 3}
-              />
             </div>
+          </div>
+          <div className="mx-auto mt-12 max-w-3xl">
+            <RoomTypeAvailability
+              capacity={preference === "single" ? 1 : preference === "double" ? 2 : 3}
+            />
           </div>
         </div>
         <HotelFactsSection />
@@ -331,8 +333,8 @@ function RoomDetail() {
           </span>{" "}
           {c("stay.back")}
         </Link>
-        <div className="mt-8 grid gap-12 lg:grid-cols-12">
-          <div className="min-w-0 lg:col-span-7">
+        <div className="mt-8 grid items-start gap-12 lg:grid-cols-12">
+          <div className="min-w-0 lg:sticky lg:top-32 lg:col-span-7">
             <RoomPhotoGallery key={room.id} photos={photos} />
           </div>
           <div className="lg:col-span-5">
@@ -364,7 +366,6 @@ function RoomDetail() {
             <div className="mt-10">
               <RoomPriceSummary room={room} variant="detail" />
             </div>
-            <RoomAvailabilityCalendar categoryId={room.id} />
             <p className="mt-6 text-center text-sm text-muted-foreground">
               {lang === "ar"
                 ? "أو ابعت طلب إقامة من غير ما تختار تواريخ دلوقتي"
@@ -382,6 +383,9 @@ function RoomDetail() {
               </Link>
             </Button>
           </div>
+        </div>
+        <div className="mx-auto mt-12 max-w-3xl">
+          <RoomAvailabilityCalendar categoryId={room.id} />
         </div>
         <PhysicalRoomsSection rooms={room.physicalRooms ?? []} />
       </div>

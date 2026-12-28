@@ -146,11 +146,11 @@ export function RoomAvailabilityCalendar({
           dir={lang === "ar" ? "rtl" : "ltr"}
           showOutsideDays={false}
           disabled={disabled}
-          className="pointer-events-auto mx-auto w-full max-w-[760px] [--cell-size:2.5rem]"
+          className="pointer-events-auto mx-auto w-full max-w-[648px] [--cell-size:2.75rem]"
           classNames={{
             root: "w-full",
             months: "relative grid w-full grid-cols-1 gap-8 @min-[620px]:grid-cols-2",
-            month: "flex w-full flex-col gap-4",
+            month: "mx-auto flex w-full max-w-[19.25rem] flex-col gap-4",
             disabled: "text-muted-foreground",
             today: "rounded-md ring-1 ring-inset ring-copper",
           }}

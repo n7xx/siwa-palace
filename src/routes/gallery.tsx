@@ -143,7 +143,36 @@ function GalleryPage() {
         categoryLabel: title,
       });
     }
-    return [...groups.values()];
+    const all = [...groups.values()];
+    const big = all.filter((g) => g.items.length >= 3);
+    const small = all.filter((g) => g.items.length < 3);
+    const merged: DisplayGroup[] =
+      small.length > 1
+        ? [
+            ...big,
+            {
+              key: "more-photos",
+              title: lang === "ar" ? "صور إضافية من سيوة بالاس" : "More photos of Siwa Palace",
+              items: small.flatMap((g) =>
+                g.items.map((it) => ({ ...it, caption: it.caption || it.categoryLabel || "" })),
+              ),
+            },
+          ]
+        : all;
+    for (const group of merged) {
+      group.items = group.items.map((it, index) =>
+        it.alt.includes(" - ") && group.items.filter((x) => x.alt === it.alt).length > 1
+          ? {
+              ...it,
+              alt:
+                lang === "ar"
+                  ? `${it.categoryLabel} - صورة ${index + 1} من ${group.items.length} - سيوة بالاس، واحة سيوة`
+                  : `${it.categoryLabel} - photo ${index + 1} of ${group.items.length} - Siwa Palace, Siwa Oasis`,
+            }
+          : it,
+      );
+    }
+    return merged;
   }, [data.gallery, data.galleryCategories, lang, c]);
 
   const visibleGroups = (groups: DisplayGroup[]) =>

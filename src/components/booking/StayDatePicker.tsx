@@ -62,9 +62,22 @@ export function StayDatePicker({
         align="start"
         sideOffset={8}
         avoidCollisions
-        collisionPadding={12}
+        collisionPadding={{
+          top:
+            (typeof document === "undefined"
+              ? 96
+              : Number.parseInt(
+                  getComputedStyle(document.documentElement).getPropertyValue(
+                    "--site-header-height",
+                  ),
+                  10,
+                ) || 96) + 12,
+          right: 12,
+          bottom: 12,
+          left: 12,
+        }}
         aria-label={label}
-        className="max-h-[calc(100dvh-1.5rem)] w-auto max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-xl border-border bg-card p-0 text-card-foreground shadow-lg"
+        className="max-h-[var(--radix-popover-content-available-height)] w-[min(22.5rem,calc(100vw-1.5rem))] overflow-y-auto rounded-xl border-border bg-card p-0 text-card-foreground shadow-lg"
         dir={lang === "ar" ? "rtl" : "ltr"}
       >
         <div className="flex items-center gap-2 border-b border-border bg-secondary/50 px-5 py-3">
@@ -96,13 +109,23 @@ export function StayDatePicker({
               setOpen(false);
             }
           }}
-          className="bg-card p-4 [--cell-size:2.5rem]"
+          className="w-full bg-card p-4 [--cell-size:2.75rem]"
           classNames={{
+            root: "w-full",
+            month: "flex w-full flex-col gap-4",
+            weekday:
+              "flex-1 select-none whitespace-nowrap rounded-md px-0.5 text-center text-xs font-medium",
             caption_label: "text-base font-medium",
             today: "rounded-md bg-secondary text-copper ring-1 ring-inset ring-copper/40",
             disabled:
               "text-muted-foreground opacity-35 line-through decoration-destructive/70 decoration-2",
             outside: "text-muted-foreground opacity-50",
+          }}
+          formatters={{
+            formatWeekdayName: (date) =>
+              lang === "ar"
+                ? (["أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"][date.getDay()] ?? "")
+                : date.toLocaleDateString(locale.code, { weekday: "short" }),
           }}
         />
         <p className="border-t border-border px-5 py-2.5 text-xs font-semibold text-muted-foreground">

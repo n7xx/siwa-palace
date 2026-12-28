@@ -2,6 +2,7 @@ import { bookingCount, useBc } from "@/lib/booking/copy";
 import { averageNightlyMinor } from "@/lib/booking/public-search";
 import type { PriceBreakdown } from "@/lib/booking/types";
 import { useI18n } from "@/lib/i18n";
+import { formatPercent } from "@/lib/locales";
 import { usePriceDisplay } from "@/lib/use-price-display";
 
 /**
@@ -27,7 +28,7 @@ export function PriceSummary({
   nights,
   rooms,
   from = false,
-  totalClassName = "font-display text-3xl",
+  totalClassName = "font-display text-[clamp(1.5rem,2vw,1.75rem)]",
 }: {
   price: PriceBreakdown;
   nights: number;
@@ -43,37 +44,43 @@ export function PriceSummary({
     <div>
       <p className="text-xs leading-relaxed text-muted-foreground">
         {from && <>{bc("bk.results.from")} </>}
-        <bdi className="tabular-nums">{price(averageNightlyMinor(p, nights, rooms))}</bdi>{" "}
+        <bdi className="whitespace-nowrap tabular-nums">
+          {price(averageNightlyMinor(p, nights, rooms))}
+        </bdi>{" "}
         {bc("bk.results.avgPerNightPreTax")}
       </p>
       {(p.discountMinor ?? 0) > 0 && (
         <p className="mt-2 text-sm text-muted-foreground">
           {bc("bk.discount.original")}{" "}
           <s>
-            <bdi className="tabular-nums">{price(p.originalSubtotalMinor ?? 0)}</bdi>
+            <bdi className="whitespace-nowrap tabular-nums">
+              {price(p.originalSubtotalMinor ?? 0)}
+            </bdi>
           </s>{" "}
           <span className="font-semibold text-copper">
             {bc("bk.discount.youSave")}{" "}
-            <bdi className="tabular-nums">{price(p.discountMinor ?? 0)}</bdi>
+            <bdi className="whitespace-nowrap tabular-nums">{price(p.discountMinor ?? 0)}</bdi>
           </span>
         </p>
       )}
       <p className={`mt-2 ${totalClassName}`}>
-        <bdi className="tabular-nums">{price(p.totalMinor)}</bdi>
+        <bdi className="whitespace-nowrap tabular-nums">{price(p.totalMinor)}</bdi>
       </p>
       <p className="mt-1 text-xs text-muted-foreground">
         {bc("bk.results.total")} · {bookingCount(lang, nights, "bk.results.nights")} ·{" "}
         {bookingCount(lang, rooms, "bk.search.rooms")}
       </p>
       <p className="mt-1 text-xs text-muted-foreground">
-        {bc("bk.review.subtotal")}: <bdi className="tabular-nums">{price(p.subtotalMinor)}</bdi>
+        {bc("bk.review.subtotal")}:{" "}
+        <bdi className="whitespace-nowrap tabular-nums">{price(p.subtotalMinor)}</bdi>
         {" · "}
-        {bc("bk.review.tax")} (<bdi dir="ltr">{p.taxPercent}%</bdi>):{" "}
-        <bdi className="tabular-nums">{price(p.taxMinor)}</bdi>
+        {bc("bk.review.tax")} (<bdi>{formatPercent(lang, p.taxPercent)}</bdi>):{" "}
+        <bdi className="whitespace-nowrap tabular-nums">{price(p.taxMinor)}</bdi>
         {p.feesMinor > 0 && (
           <>
             {" · "}
-            {bc("bk.review.fees")}: <bdi className="tabular-nums">{price(p.feesMinor)}</bdi>
+            {bc("bk.review.fees")}:{" "}
+            <bdi className="whitespace-nowrap tabular-nums">{price(p.feesMinor)}</bdi>
           </>
         )}
       </p>

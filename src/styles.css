@@ -732,7 +732,7 @@ body {
 }
 @media (min-width: 1024px) {
   :root {
-    --site-header-height: 116px;
+    --site-header-height: 121px;
   }
 }
 @media (min-width: 640px) {
@@ -910,6 +910,11 @@ h3 {
    covered by the button at the end of the page. */
 .support-safe-footer {
   padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 768px) {
+  .support-safe-footer {
+    padding-bottom: 0;
+  }
 }
 @media (max-width: 767px) {
   .support-safe-footer {
@@ -1248,7 +1253,7 @@ html[dir="rtl"] * {
   background: color-mix(in oklab, var(--background) 88%, transparent);
 }
 .header-main {
-  min-height: 88px;
+  min-height: 76px;
 }
 .site-header nav a {
   font-size: 0.92rem;
@@ -1440,4 +1445,22 @@ html[dir="rtl"] * {
   .booking-journey ol {
     padding-block: 14px;
   }
+}
+
+/* UI audit update: compact sticky section nav and three room cards. */
+.property-section-nav .property-section-link {
+  min-height: 44px;
+}
+.rooms-three-grid .room-card > div {
+  padding: 1.5rem;
+}
+.rooms-three-grid .room-card h3 {
+  font-size: 2.25rem;
+}
+.rooms-three-grid .room-card .room-price-row {
+  flex-wrap: wrap;
+  row-gap: 0.25rem;
+}
+.rooms-three-grid .room-card .room-price-value {
+  font-size: 2rem;
 }

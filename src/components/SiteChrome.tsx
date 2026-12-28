@@ -635,7 +635,7 @@ export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) 
             {c("footer.imageSources")}
           </Link>
         </p>
-        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 border-t border-footer-border py-5 text-xs text-footer-muted">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 border-t border-footer-border py-5 pe-20 text-xs text-footer-muted min-[1368px]:pe-0">
           <span>
             © {new Date().getFullYear()} {ui("Siwa Palace")}. {c("footer.rights")}
           </span>
