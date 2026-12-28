@@ -597,8 +597,11 @@ export async function fetchApiAdminSiteData(publicData: StoreData): Promise<Stor
     settings.taxPercent = num(bookingSettings, "tax_percent");
     settings.contact = {
       ...settings.contact,
-      email: str(bookingSettings, "contact_email"),
-      phone: str(bookingSettings, "contact_phone"),
+      // Empty dashboard values must not erase the settled official
+      // phone the public projection already supplied; an owner-entered
+      // different number still wins.
+      email: str(bookingSettings, "contact_email") || settings.contact.email,
+      phone: str(bookingSettings, "contact_phone") || settings.contact.phone,
     };
     settings.checkInTime = str(bookingSettings, "check_in_time") || settings.checkInTime;
     settings.checkOutTime = str(bookingSettings, "check_out_time") || settings.checkOutTime;

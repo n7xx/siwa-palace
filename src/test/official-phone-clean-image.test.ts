@@ -37,3 +37,14 @@ describe("official phone and clean welcome image", () => {
     expect(bytes.subarray(8, 12).toString("ascii")).toBe("WEBP");
   });
 });
+
+describe("phone survives hydration", () => {
+  it("empty dashboard phone never erases the settled number", async () => {
+    const { defaultSiteSettings } = await import("@/lib/site-defaults");
+    expect(defaultSiteSettings().contact.phone).toBe("+20 10 15899245");
+    const admin = readFileSync("src/lib/api/admin-data.ts", "utf8");
+    expect(admin).toContain(
+      'phone: str(bookingSettings, "contact_phone") || settings.contact.phone',
+    );
+  });
+});

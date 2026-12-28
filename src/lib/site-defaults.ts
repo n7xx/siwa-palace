@@ -2,6 +2,7 @@
 // This module stays dependency-light because root providers import it on
 // every public page.
 import type { Settings } from "./types";
+import { HOTEL_FACTS } from "./seo-facts";
 
 export function defaultSiteSettings(): Settings {
   return {
@@ -9,7 +10,7 @@ export function defaultSiteSettings(): Settings {
     depositPercent: 0,
     childrenEnabled: true,
     maxOccupancyPerRoom: 3,
-    contact: { phone: "", email: "", address: "", mapUrl: "" },
+    contact: { phone: HOTEL_FACTS.telephone, email: "", address: "", mapUrl: "" },
     checkInTime: "14:00",
     checkOutTime: "12:00",
     cancellationPolicy: { en: "", ar: "", fr: "", de: "", it: "", es: "", ru: "" },
