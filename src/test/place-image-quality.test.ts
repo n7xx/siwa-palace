@@ -39,7 +39,9 @@ describe("landmark image quality", () => {
 
   it("destination guide uses the bundled photos for every place", () => {
     const destination = read("../routes/destination.tsx");
-    expect(destination).toContain("const override = PLACE_IMAGES[place.id as keyof typeof PLACE_IMAGES];");
+    expect(destination).toContain(
+      "const override = PLACE_IMAGES[place.id as keyof typeof PLACE_IMAGES];",
+    );
     expect(destination).toContain('className="aspect-[4/3] w-full object-cover"');
   });
 });
