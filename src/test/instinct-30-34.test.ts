@@ -8,7 +8,7 @@ describe("Instinct 30-34 strict gaps", () => {
     const picker = read("src/components/booking/StayDatePicker.tsx");
     expect(picker).toContain('side="bottom"');
     expect(picker).toContain("--site-header-height");
-    expect(picker).toContain("max-h-[calc(100dvh-1.5rem)]");
+    expect(picker).toContain("max-h-[var(--radix-popover-content-available-height)]");
     expect(picker).toContain("overflow-y-auto");
     expect(picker).not.toContain("overflow-hidden rounded-xl");
   });
