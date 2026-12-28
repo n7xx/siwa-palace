@@ -175,24 +175,11 @@ function roomOffer(room: RoomTypeFact, origin: string) {
       unitText: "per room per night including 14% tax",
       valueAddedTaxIncluded: true,
     },
-    itemOffered: {
-      "@type": ["HotelRoom", "Product"],
-      "@id": `${origin}${room.path}#room-type`,
-      identifier: `siwapalace.com-${room.slug}-room`,
-      name: room.nameEn,
-      alternateName: room.nameAr,
-      description: roomDescription(room),
-      brand: ROOM_BRAND,
-      url: `${origin}${room.path}`,
-      image: socialImageUrl(),
-      containedInPlace: { "@id": `${origin}/#lodging` },
-      occupancy: {
-        "@type": "QuantitativeValue",
-        minValue: room.minGuests,
-        maxValue: room.maxGuests,
-        unitText: "guests",
-      },
-    },
+    // Reference only: repeating the full Product entity here made
+    // Google merge both copies of the same @id and report a critical
+    // Duplicate field 'brand' in Merchant listings (2026-12-28). The
+    // single full entity above carries brand, description and image.
+    itemOffered: { "@id": `${origin}${room.path}#room-type` },
   };
 }
 

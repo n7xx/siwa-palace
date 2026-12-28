@@ -67,6 +67,15 @@ describe("SEO AEO verified facts", () => {
     expect(redirect?.headers.get("location")).toBe(
       "https://siwapalace.com/rooms/preference-double?lang=ar",
     );
+    for (const stale of ["/rooms/deluxe-double-room", "/rooms/preference-twin/"]) {
+      const staleRedirect = legacyRoomRedirect(
+        new Request(`https://siwapalace.com${stale}?lang=ar`),
+      );
+      expect(staleRedirect?.status).toBe(308);
+      expect(staleRedirect?.headers.get("location")).toBe(
+        "https://siwapalace.com/rooms/preference-double?lang=ar",
+      );
+    }
     expect(isSoft404Path(new Request("https://siwapalace.com/rooms/listing-deluxe-double"))).toBe(
       true,
     );
@@ -106,7 +115,7 @@ describe("SEO AEO verified facts", () => {
     expect(sitemap).toContain("<loc>https://siwapalace.com/rooms/preference-double</loc>");
     expect(sitemap).toContain("<loc>https://siwapalace.com/rooms/preference-double?lang=ar</loc>");
     expect(sitemap).toContain("<loc>https://siwapalace.com/?lang=ar</loc>");
-    expect(sitemap).toContain("<lastmod>2026-12-27</lastmod>");
+    expect(sitemap).toContain("<lastmod>2026-12-28</lastmod>");
     expect(sitemap).toContain("<image:title>Double room at Siwa Palace, Siwa Oasis</image:title>");
     expect(sitemap).toContain("<image:title>Siwa Palace rooms in Siwa Oasis, Egypt</image:title>");
   });
@@ -211,7 +220,11 @@ describe("SEO AEO verified facts", () => {
       expect(entry.item["brand"]).toEqual({ "@type": "Brand", name: "Siwa Palace" });
       const offers = entry.item["offers"] as Record<string, unknown>;
       expect(offers["priceCurrency"]).toBe("USD");
-      expect(offers["availabilityStarts"]).toBe("2026-12-27");
+      expect(offers["availabilityStarts"]).toBe("2026-12-28");
+      // itemOffered must stay a bare @id reference: a second full
+      // Product copy with the same @id made Google report a critical
+      // Duplicate field 'brand' in Merchant listings.
+      expect(offers["itemOffered"]).toEqual({ "@id": entry.item["@id"] });
     }
 
     const roomType = JSON.parse(roomTypeJsonLd("double")?.children ?? "{}") as Record<
@@ -225,10 +238,15 @@ describe("SEO AEO verified facts", () => {
     expect(roomType["brand"]).toEqual({ "@type": "Brand", name: "Siwa Palace" });
     const roomOffers = roomType["offers"] as Record<string, unknown>;
     expect(roomOffers["priceCurrency"]).toBe("USD");
-    expect(roomOffers["availabilityStarts"]).toBe("2026-12-27");
+    expect(roomOffers["availabilityStarts"]).toBe("2026-12-28");
+    expect(roomOffers["itemOffered"]).toEqual({ "@id": roomType["@id"] });
   });
 
-  it("publishes Arabic FAQ metadata and breadcrumb in SSR", () => {
+  it("publishes Arabic FAQ metadata and breadcrumb in SSR", async () => {
+    // The root loader preloads the Arabic catalog before SSR head
+    // rendering; mirror that here.
+    const { loadTupleCopy } = await import("@/lib/tuple-copy");
+    await loadTupleCopy("ar");
     const head = (
       FaqRoute as unknown as {
         options: {
@@ -244,5 +262,12 @@ describe("SEO AEO verified facts", () => {
       "سيوة بالاس",
     );
     expect(head.scripts.map((entry) => entry.children).join(" ")).toContain("الأسئلة الشائعة");
+    const faqPage = head.scripts
+      .map((entry) => JSON.parse(entry.children) as Record<string, unknown>)
+      .find((entry) => entry["@type"] === "FAQPage");
+    const questions = (faqPage?.["mainEntity"] as { name: string }[]).map((entry) => entry.name);
+    // Facts questions plus the five visible booking questions.
+    expect(questions).toHaveLength(factsFaq("ar").length + 5);
+    expect(questions).toContain("كيف أدفع؟");
   });
 });

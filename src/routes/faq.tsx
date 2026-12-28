@@ -58,7 +58,19 @@ export const Route = createFileRoute("/faq")({
         inLanguage: headLang(ctx?.match ?? {}),
         isPartOf: { "@id": `${siteOrigin()}/#website` },
         about: { "@id": `${siteOrigin()}/#lodging` },
-        mainEntity: factsFaq(headLang(ctx?.match ?? {})).map((entry) => ({
+        // The five booking questions below the facts group are visible
+        // on this page in English and Arabic, so they belong in the
+        // FAQPage data too. Extra locales keep the facts entries only:
+        // their catalogs load per locale and must not emit empty text.
+        mainEntity: [
+          ...factsFaq(headLang(ctx?.match ?? {})),
+          ...(headLang(ctx?.match ?? {}) === "ar" || headLang(ctx?.match ?? {}) === "en"
+            ? QA.map(([question, answer]) => ({
+                question: copyFor(headLang(ctx?.match ?? {}) as "en" | "ar", question),
+                answer: copyFor(headLang(ctx?.match ?? {}) as "en" | "ar", answer),
+              })).filter((entry) => entry.question && entry.answer)
+            : []),
+        ].map((entry) => ({
           "@type": "Question",
           name: entry.question,
           acceptedAnswer: { "@type": "Answer", text: entry.answer },
