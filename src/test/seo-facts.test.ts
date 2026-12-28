@@ -172,9 +172,7 @@ describe("SEO AEO verified facts", () => {
     expect(en.meta.find((entry) => entry.name === "description")?.content).toContain(
       "Siwa Palace Lodge",
     );
-    expect(ar.meta.find((entry) => entry.name === "description")?.content).toContain(
-      "سيوه بالاس",
-    );
+    expect(ar.meta.find((entry) => entry.name === "description")?.content).toContain("سيوه بالاس");
   });
 
   it("publishes Arabic SSR metadata beyond the home and rooms pages", () => {
