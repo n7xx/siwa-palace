@@ -7,7 +7,7 @@ describe("Instinct 30-34 strict gaps", () => {
   it("#30 calendar is anchored below its field and never clipped", () => {
     const picker = read("src/components/booking/StayDatePicker.tsx");
     expect(picker).toContain('side="bottom"');
-    expect(picker).toContain("collisionPadding={12}");
+    expect(picker).toContain("--site-header-height");
     expect(picker).toContain("max-h-[calc(100dvh-1.5rem)]");
     expect(picker).toContain("overflow-y-auto");
     expect(picker).not.toContain("overflow-hidden rounded-xl");
