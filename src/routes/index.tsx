@@ -34,6 +34,7 @@ import welcomeOld from "@/assets/siwa-welcome-old-oasis.webp";
 import welcomeOld768 from "@/assets/siwa-welcome-old-oasis-768.webp";
 import sandSea from "@/assets/siwa-great-sand-sea-golden-rippled.webp";
 import sandSea768 from "@/assets/siwa-great-sand-sea-golden-rippled-768.webp";
+import { PLACE_IMAGES } from "@/lib/place-images";
 
 export const Route = createFileRoute("/")({
   head: (ctx) => ({
@@ -68,10 +69,10 @@ export const Route = createFileRoute("/")({
   component: HomePage,
 });
 
-const PLACES: { key: CopyKey; body: CopyKey; slot: string }[] = [
-  { key: "place.salt", body: "place.saltBody", slot: "destination-salt" },
-  { key: "place.spring", body: "place.springBody", slot: "destination-cleopatra" },
-  { key: "place.dunes", body: "place.dunesBody", slot: "destination-dunes" },
+const PLACES: { id: "salt" | "cleopatra" | "dunes"; key: CopyKey; body: CopyKey }[] = [
+  { id: "salt", key: "place.salt", body: "place.saltBody" },
+  { id: "cleopatra", key: "place.spring", body: "place.springBody" },
+  { id: "dunes", key: "place.dunes", body: "place.dunesBody" },
 ];
 
 function HomePage() {
@@ -394,7 +395,7 @@ function HomePage() {
           decoding="async"
           fetchPriority="low"
           width={1400}
-          height={933}
+          height={664}
           className="absolute inset-0 h-full w-full object-cover"
         />
 
@@ -447,11 +448,23 @@ function HomePage() {
                 className="block"
                 aria-label={c(p.key)}
               >
-                <OwnerFigure
-                  item={resolveMedia(data, p.slot) ?? curated[2 + i]}
-                  caption={c(p.key)}
-                  ratio="aspect-[4/5]"
-                />
+                <figure>
+                  <div className="editorial-photo aspect-[4/3] overflow-hidden bg-sand">
+                    <img
+                      src={PLACE_IMAGES[p.id].src}
+                      srcSet={PLACE_IMAGES[p.id].srcSet}
+                      sizes="(max-width: 768px) calc(100vw - 2.5rem), 33vw"
+                      alt={c(p.key)}
+                      width={PLACE_IMAGES[p.id].width}
+                      height={PLACE_IMAGES[p.id].height}
+                      loading="lazy"
+                      decoding="async"
+                      fetchPriority="low"
+                      className="h-full w-full object-cover transition-transform duration-700 hover:scale-[1.03]"
+                    />
+                  </div>
+                  <figcaption className="mt-2 text-xs text-muted-foreground">{c(p.key)}</figcaption>
+                </figure>
               </Link>
               <h3 className="mt-5 flex items-center justify-between gap-3 font-display text-2xl">
                 <Link to="/destination" search={langSearch(lang)} className="hover:text-copper">
