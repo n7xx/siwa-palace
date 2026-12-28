@@ -215,6 +215,7 @@ export function lodgingJsonLd() {
           "Siwa Palace Eco-Lodge (سيوة بالاس) in Siwa Oasis, Egypt. Official direct booking for 15 rooms: 5 Single, 5 Double and 5 Triple.",
         image: socialImageUrl(),
         logo: `${origin}/icon-512.png`,
+        telephone: HOTEL_FACTS.telephone,
         numberOfRooms: HOTEL_FACTS.totalRooms,
         checkinTime: "14:00",
         checkoutTime: "12:00",
