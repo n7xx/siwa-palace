@@ -13,7 +13,15 @@ export const getRouter = () => {
     // scroll-behavior otherwise animates from the previous page
     // bottom and can be interrupted on touch devices.
     scrollRestorationBehavior: "instant",
-    defaultPreloadStaleTime: 0,
+    defaultPreload: "intent",
+    defaultPreloadStaleTime: 30_000,
+    defaultPendingMs: 150,
+    defaultPendingComponent: () => (
+      <div className="mx-auto min-h-[60vh] max-w-7xl animate-pulse px-5 py-16" aria-busy="true">
+        <div className="h-10 w-2/3 max-w-xl rounded bg-muted" />
+        <div className="mt-6 h-64 rounded-2xl bg-muted" />
+      </div>
+    ),
   });
 
   return router;

@@ -10,7 +10,7 @@ describe("mobile UI regressions from iPhone screenshots", () => {
     // utilities: card photos left empty space underneath and the
     // 4 Creative footer logo rendered at natural size.
     expect(css).not.toMatch(/img \{[^}]*height: auto;/);
-    expect(css).toContain("@layer base {\n@media (max-width: 767px) {");
+    expect(css).toMatch(/@layer base \{\s*@media \(max-width: 767px\)/);
   });
 
   it("starts every new page at the top instantly", () => {

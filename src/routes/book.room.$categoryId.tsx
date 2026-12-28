@@ -179,7 +179,7 @@ function RatePage() {
                             ? bc("bk.rate.payAtProperty")
                             : plan.payment === "full_prepay"
                               ? bc("bk.rate.fullPrepay")
-                              : `${effectiveDepositPercent(cat, plan)}% ${bc("bk.rate.deposit")}`}
+                              : `\u2066${effectiveDepositPercent(cat, plan)}%\u2069 ${bc("bk.rate.deposit")}`}
                         </span>
                       </div>
                     </div>

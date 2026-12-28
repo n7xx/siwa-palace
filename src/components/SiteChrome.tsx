@@ -215,9 +215,11 @@ export function Header({ overlay = false }: { overlay?: boolean }) {
           : "border-b border-border bg-background/95 text-foreground backdrop-blur-xl"
       }`}
     >
-      <div className="header-utilities hidden border-b border-current/15 lg:block">
+      <div
+        className={`header-utilities hidden border-b border-current/15 ${scrolled ? "" : "lg:block"}`}
+      >
         <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-8">
-          <span className="flex min-w-0 items-center gap-2 text-xs opacity-85">
+          <span className="flex min-w-0 items-center gap-2 text-[13px] font-medium">
             <MapPin size={14} className="shrink-0 text-copper" aria-hidden />
             <span className="truncate">{c("hero.eyebrow")}</span>
           </span>
@@ -248,7 +250,7 @@ export function Header({ overlay = false }: { overlay?: boolean }) {
             <span className="whitespace-nowrap font-display text-lg font-semibold min-[380px]:text-2xl">
               {ui("Siwa Palace")}
             </span>
-            <span className="mt-1 truncate text-[10px] uppercase opacity-70">
+            <span className="mt-1 truncate text-[11px] font-medium uppercase opacity-85">
               {ui("Ecolodges Houses")}
             </span>
           </span>
@@ -535,7 +537,12 @@ export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) 
           <ul className="mt-3 space-y-3">
             <li className="flex items-start gap-3 pt-3 text-sm leading-relaxed text-footer-muted">
               <MapPin aria-hidden className="mt-0.5 size-4 shrink-0 text-footer-accent" />
-              <span>{ownerAddressOrNull(ct.address) ?? c("contact.locationBody")}</span>
+              <span>
+                {ownerAddressOrNull(ct.address) ??
+                  (lang === "ar"
+                    ? "شارع الشحايم، واحة سيوة، مطروح 51714"
+                    : "El-Shahayem Street, Siwa Oasis, Matrouh 51714")}
+              </span>
             </li>
             {ct.phone && (
               <li>
@@ -545,14 +552,23 @@ export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) 
                 </a>
               </li>
             )}
-            {ct.mapUrl && !ct.mapUrl.includes("29.181864308132,25.502430156557") && (
+            {
               <li>
-                <a href={ct.mapUrl} target="_blank" rel="noreferrer" className={footerLink}>
+                <a
+                  href={
+                    ct.mapUrl && !ct.mapUrl.includes("29.181864308132,25.502430156557")
+                      ? ct.mapUrl
+                      : "https://www.google.com/maps/search/?api=1&query=Siwa+Palace+Eco-Lodge&query_place_id=ChIJT5-LFFOvehQRFcbLvtw2lMY"
+                  }
+                  target="_blank"
+                  rel="noreferrer"
+                  className={footerLink}
+                >
                   <MapPin aria-hidden className="size-4 shrink-0 text-footer-accent" />
                   {c("contact.map")}
                 </a>
               </li>
-            )}
+            }
             {ct.email && (
               <li>
                 <a href={`mailto:${ct.email}`} className={`${footerLink} break-all`}>
@@ -561,6 +577,11 @@ export function Footer({ showBookingCta = true }: { showBookingCta?: boolean }) 
                 </a>
               </li>
             )}
+            <li className="pt-1 text-sm leading-relaxed text-footer-muted">
+              {lang === "ar"
+                ? "الوصول من 2 ظهرا، والمغادرة حتى 12 ظهرا"
+                : "Check-in from 2 PM, check-out until 12 PM"}
+            </li>
           </ul>
         </div>
       </div>

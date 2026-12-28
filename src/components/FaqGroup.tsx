@@ -31,9 +31,6 @@ export function FaqGroup({
         <h2 id={`${id}-title`} className="min-w-0 flex-1 text-lg font-medium">
           {title}
         </h2>
-        <span className="text-sm tabular-nums text-muted-foreground" aria-hidden>
-          {String(entries.length).padStart(2, "0")}
-        </span>
       </div>
       <Accordion type="multiple" defaultValue={initiallyOpen && entries[0] ? [entries[0].id] : []}>
         {entries.map((entry) => (

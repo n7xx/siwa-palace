@@ -356,8 +356,8 @@ html
 
 @keyframes fade-up {
   from {
-    opacity: 0;
-    transform: translateY(18px);
+    opacity: 1;
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -370,11 +370,11 @@ html
 }
 
 @utility animate-fade-up-late {
-  animation: fade-up 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.25s both;
+  animation: fade-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @utility animate-fade-up-latest {
-  animation: fade-up 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.5s both;
+  animation: fade-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @layer base {
@@ -1167,7 +1167,7 @@ html[dir="rtl"] * {
   background: color-mix(in oklab, var(--brand-terracotta) 4%, var(--background));
 }
 .public-page-shell main > section:not(.home-hero):not(.interior-hero) {
-  padding-block: clamp(4.5rem, 9vw, 8.5rem);
+  padding-block: clamp(2.5rem, 5vw, 4rem);
 }
 .public-page-shell main > section.home-hero,
 .public-page-shell main > section.interior-hero {
@@ -1302,7 +1302,7 @@ html[dir="rtl"] * {
     font-size: clamp(3.4rem, 15vw, 5.2rem) !important;
   }
   .public-page-shell main > section:not(.home-hero):not(.interior-hero) {
-    padding-block: 4rem;
+    padding-block: 2.5rem;
   }
   .public-page-shell .room-card {
     border-radius: 1.35rem;
@@ -1366,45 +1366,45 @@ html[dir="rtl"] * {
    rules here previously overrode utilities and left empty space under
    card photos and blew the 4 Creative logo up to its natural size. */
 @layer base {
-@media (max-width: 767px) {
-  body {
-    padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+  @media (max-width: 767px) {
+    body {
+      padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+    }
+    .mobile-nav-label {
+      font-size: 12px;
+    }
+    footer a,
+    footer button {
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+    }
+    a,
+    button {
+      -webkit-tap-highlight-color: transparent;
+    }
+    .support-floating {
+      width: 52px;
+      height: 52px;
+    }
+    h1 {
+      font-size: clamp(1.75rem, 8vw, 2.5rem);
+    }
+    p,
+    li,
+    td,
+    th {
+      font-size: max(13px, 1em);
+    }
+    input,
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+    img {
+      max-width: 100%;
+    }
   }
-  .mobile-nav-label {
-    font-size: 12px;
-  }
-  footer a,
-  footer button {
-    min-height: 44px;
-    display: inline-flex;
-    align-items: center;
-  }
-  a,
-  button {
-    -webkit-tap-highlight-color: transparent;
-  }
-  .support-floating {
-    width: 52px;
-    height: 52px;
-  }
-  h1 {
-    font-size: clamp(1.75rem, 8vw, 2.5rem);
-  }
-  p,
-  li,
-  td,
-  th {
-    font-size: max(13px, 1em);
-  }
-  input,
-  select,
-  textarea {
-    font-size: 16px !important;
-  }
-  img {
-    max-width: 100%;
-  }
-}
 }
 .money,
 [data-money] {

@@ -9,7 +9,6 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageShell, PageIntro, BrandLogo } from "@/components/SiteChrome";
 import { KershefFigure } from "@/components/Editorial";
 import { GoogleReviews } from "@/components/GoogleReviews";
-import { HotelFactsSection } from "@/components/HotelFactsSection";
 import { useCopy } from "@/lib/site-copy";
 import { useStore } from "@/lib/store-context";
 import { useI18n, pick } from "@/lib/i18n";
@@ -115,7 +114,7 @@ function AboutPage() {
       <p className="photo-disclosure-strip px-5 py-3 text-center text-xs">
         {story ? l("photos") : ""}
       </p>
-      <section className="about-story mx-auto grid max-w-7xl items-center gap-12 px-5 py-20 md:grid-cols-12 lg:px-8 lg:py-28">
+      <section className="about-story mx-auto grid max-w-7xl items-center gap-12 px-5 py-12 md:grid-cols-12 lg:px-8 lg:py-16">
         <div className="md:col-span-5">
           {aboutPhotos.length > 0 ? (
             <div className="grid grid-cols-2 gap-2" aria-label={c("about.title")}>
@@ -188,7 +187,7 @@ function AboutPage() {
         </div>
       </section>
       <section className="land-story bg-secondary">
-        <div className="mx-auto grid max-w-7xl gap-12 px-5 py-24 md:grid-cols-12 lg:px-8">
+        <div className="mx-auto grid max-w-7xl gap-12 px-5 py-14 md:grid-cols-12 lg:px-8">
           <KershefFigure caption={c("home.storyPhotoCaption")} className="md:col-span-4" />
           <div className="md:col-span-7 md:col-start-6 flex flex-col justify-center">
             <p className="section-eyebrow">{c("home.storyEyebrow")}</p>
@@ -219,7 +218,7 @@ function AboutPage() {
           <Button asChild variant="hospitality" className="h-12">
             <Link to="/contact">
               {c("nav.contact")}
-              <ArrowUpRight aria-hidden />
+              <ArrowUpRight aria-hidden className="rtl:-scale-x-100" />
             </Link>
           </Button>
         </div>
@@ -247,12 +246,11 @@ function AboutPage() {
           <Button asChild variant="hospitality" className="h-12">
             <a href={mapUrl} target="_blank" rel="noreferrer">
               {c("contact.map")}
-              <ArrowUpRight aria-hidden />
+              <ArrowUpRight aria-hidden className="rtl:-scale-x-100" />
             </a>
           </Button>
         </div>
       </section>
-      <HotelFactsSection />
       <GoogleReviews />
       <Dialog
         open={lightboxPhoto !== null}

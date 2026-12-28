@@ -146,8 +146,8 @@ function HomePage() {
           <div className="mt-8 flex flex-wrap gap-3">
             <Button
               asChild
-              variant="link"
-              className="h-auto min-h-11 whitespace-normal px-2 py-2 text-ink-foreground underline-offset-4 hover:text-sand"
+              variant="hospitality"
+              className="h-auto min-h-14 whitespace-normal px-6 py-4 text-base font-semibold"
             >
               <Link to="/book" search={langSearch(lang)}>
                 {c("nav.enquire")} <ArrowUpRight aria-hidden className="rtl:-scale-x-100" />
@@ -190,7 +190,7 @@ function HomePage() {
       <section
         id="welcome"
         aria-labelledby="welcome-title"
-        className="welcome-section py-16 lg:py-24"
+        className="welcome-section py-16 lg:py-16"
       >
         <div className="mx-auto max-w-7xl px-5 lg:px-8">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 border-b border-border pb-5">
@@ -303,7 +303,7 @@ function HomePage() {
 
       {/* Asymmetric visual: story */}
       <section id="land-story" className="land-story bg-secondary">
-        <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 py-20 md:grid-cols-12 lg:px-8">
+        <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 py-12 md:grid-cols-12 lg:px-8">
           <KershefFigure
             caption={c("home.storyPhotoCaption")}
             className="story-portrait md:col-span-5"
@@ -327,7 +327,7 @@ function HomePage() {
       {/* Stay */}
       <section
         id="property-rooms"
-        className="accommodation-section mx-auto max-w-7xl scroll-mt-24 px-5 py-20 lg:px-8 lg:py-28"
+        className="accommodation-section mx-auto max-w-7xl scroll-mt-24 px-5 py-12 lg:px-8 lg:py-16"
       >
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div className="max-w-2xl">
@@ -422,7 +422,7 @@ function HomePage() {
       </section>
 
       {/* Destination */}
-      <section className="mx-auto max-w-7xl px-5 py-24 lg:px-8">
+      <section className="mx-auto max-w-7xl px-5 py-14 lg:px-8">
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div>
             <p className="section-eyebrow">{c("home.destEyebrow")}</p>
@@ -470,7 +470,7 @@ function HomePage() {
       </section>
 
       {/* Gallery teaser */}
-      <section className="impressions-section border-y border-border bg-background py-20 text-foreground lg:py-24">
+      <section className="impressions-section border-y border-border bg-background py-12 text-foreground lg:py-16">
         <div className="mx-auto max-w-7xl px-5 lg:px-8">
           <div className="flex flex-wrap items-end justify-between gap-6">
             <div>
@@ -532,7 +532,7 @@ function HomePage() {
 
       {/* Practical */}
       <section className="journey-section bg-[var(--section-warm)]">
-        <div className="mx-auto grid max-w-7xl gap-10 px-5 py-16 lg:grid-cols-12 lg:gap-14 lg:px-8 lg:py-24">
+        <div className="mx-auto grid max-w-7xl gap-10 px-5 py-16 lg:grid-cols-12 lg:gap-14 lg:px-8 lg:py-16">
           <div className="lg:col-span-4">
             <p className="section-eyebrow">{c("hero.eyebrow")}</p>
             <h2 className="mt-4 font-display text-4xl font-medium sm:text-5xl">
@@ -603,7 +603,7 @@ function HomePage() {
           />
         )}
         <div className="closing-scrim absolute inset-0" />
-        <div className="relative mx-auto flex min-h-[420px] max-w-7xl flex-col items-center justify-center px-5 py-16 text-center lg:min-h-[460px] lg:px-8 lg:py-20">
+        <div className="relative mx-auto flex min-h-[420px] max-w-7xl flex-col items-center justify-center px-5 py-16 text-center lg:min-h-[460px] lg:px-8 lg:py-16">
           <span className="mb-6 h-px w-12 bg-sand/70" aria-hidden />
           <p className="text-xs leading-relaxed text-sand">
             {ui("Siwa Palace")} · {c("hero.eyebrow")}

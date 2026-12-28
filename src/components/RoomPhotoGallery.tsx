@@ -93,22 +93,22 @@ function PhotoSlider({
             <Button
               variant="secondary"
               size="icon"
-              className="absolute left-3 top-1/2 h-11 w-11 -translate-y-1/2 rounded-full shadow-md"
+              className="absolute start-3 top-1/2 h-11 w-11 -translate-y-1/2 rounded-full shadow-md"
               onClick={() => api?.scrollPrev()}
               aria-label={c("room.previous")}
               title={c("room.previous")}
             >
-              <ArrowLeft />
+              <ArrowLeft aria-hidden className="rtl:-scale-x-100" />
             </Button>
             <Button
               variant="secondary"
               size="icon"
-              className="absolute right-3 top-1/2 h-11 w-11 -translate-y-1/2 rounded-full shadow-md"
+              className="absolute end-3 top-1/2 h-11 w-11 -translate-y-1/2 rounded-full shadow-md"
               onClick={() => api?.scrollNext()}
               aria-label={c("room.next")}
               title={c("room.next")}
             >
-              <ArrowRight />
+              <ArrowRight aria-hidden className="rtl:-scale-x-100" />
             </Button>
           </>
         )}
@@ -141,14 +141,9 @@ function PhotoSlider({
             onClick={() => api?.scrollTo(i)}
             aria-label={`${c("room.photo")} ${i + 1}`}
             aria-pressed={i === index}
-            className={`h-16 w-24 shrink-0 overflow-hidden rounded-md p-0 ${i === index ? "ring-2 ring-copper ring-offset-2 ring-offset-background" : "opacity-60 hover:opacity-100"}`}
+            className={`h-[4.5rem] w-28 shrink-0 overflow-hidden rounded-md p-0 ${i === index ? "ring-2 ring-copper ring-offset-2 ring-offset-background" : "opacity-60 hover:opacity-100"}`}
           >
-            <img
-              src={photo.url}
-              alt={photo.alt || "Siwa Palace room photo"}
-              loading="lazy"
-              className="h-full w-full object-cover"
-            />
+            <img src={photo.url} alt="" loading="lazy" className="h-full w-full object-cover" />
           </Button>
         ))}
       </div>
@@ -156,7 +151,8 @@ function PhotoSlider({
   );
 }
 
-export function RoomPhotoGallery({ photos }: { photos: RoomPhoto[] }) {
+export function RoomPhotoGallery({ photos: input }: { photos: RoomPhoto[] }) {
+  const photos = [...new Map(input.map((photo) => [photo.url, photo])).values()].slice(0, 8);
   const c = useCopy();
   const [index, setIndex] = useState(0);
   const [open, setOpen] = useState(false);

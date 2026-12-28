@@ -280,7 +280,7 @@ function TripSection() {
       id="itinerary"
       className={`${anchorClass} border-y border-border bg-[var(--section-warm)]`}
     >
-      <div className="mx-auto max-w-7xl px-5 py-16 lg:px-8 lg:py-20">
+      <div className="mx-auto max-w-7xl px-5 py-16 lg:px-8 lg:py-16">
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-copper">
           {copy.brand}
         </p>
@@ -448,7 +448,7 @@ function DestinationPage() {
           ))}
           <TripSection />
           <section id="practical" className={`${anchorClass} bg-background`}>
-            <div className="mx-auto grid max-w-7xl gap-12 px-5 py-24 md:grid-cols-12 lg:px-8">
+            <div className="mx-auto grid max-w-7xl gap-12 px-5 py-14 md:grid-cols-12 lg:px-8">
               <div className="md:col-span-4">
                 <h2 className="font-display text-4xl md:text-5xl">{c("prac.title")}</h2>
                 <p className="mt-5 text-foreground/80">{c("prac.lead")}</p>
@@ -482,7 +482,7 @@ function DestinationPage() {
                 <Button asChild variant="hospitality" className="h-12">
                   <Link to="/book">
                     {c("nav.enquire")}
-                    <ArrowUpRight aria-hidden />
+                    <ArrowUpRight aria-hidden className="rtl:-scale-x-100" />
                   </Link>
                 </Button>
               </div>

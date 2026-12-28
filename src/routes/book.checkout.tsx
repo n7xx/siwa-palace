@@ -580,7 +580,7 @@ function CheckoutPage() {
                         <span className="font-medium">{bc("bk.payChoice.deposit")}</span>
                         <span className="mt-2 block text-lg font-semibold">
                           <bdi className="tabular-nums">{displayPrice(depositDueMinor)}</bdi> (
-                          {depositPercent}%)
+                          <bdi dir="ltr">{depositPercent}%</bdi>)
                         </span>
                         <span className="mt-1 block text-xs text-muted-foreground">
                           {bc("bk.payChoice.depositNote")} {bc("bk.review.balance")}:{" "}
@@ -743,7 +743,7 @@ function CheckoutPage() {
                   </div>
                   <div className="flex justify-between font-medium text-copper">
                     <dt>
-                      {price.discountPercent}% {bc("bk.discount.off")}
+                      <bdi dir="ltr">{price.discountPercent}%</bdi> {bc("bk.discount.off")}
                     </dt>
                     <dd>
                       <bdi className="tabular-nums">-{displayPrice(price.discountMinor ?? 0)}</bdi>
@@ -759,7 +759,7 @@ function CheckoutPage() {
               </div>
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">
-                  {bc("bk.review.tax")} ({price.taxPercent}%)
+                  {bc("bk.review.tax")} (<bdi dir="ltr">{price.taxPercent}%</bdi>)
                 </dt>
                 <dd>
                   <bdi className="tabular-nums">{displayPrice(price.taxMinor)}</bdi>
@@ -783,14 +783,14 @@ function CheckoutPage() {
                 <dt className="text-muted-foreground">{bc("bk.payChoice.title")}</dt>
                 <dd className="text-end font-medium">
                   {effectivePaymentChoice === "deposit"
-                    ? `${bc("bk.payChoice.deposit")} (${depositPercent}%)`
+                    ? `${bc("bk.payChoice.deposit")} (\u2066${depositPercent}%\u2069)`
                     : bc("bk.payChoice.full")}
                 </dd>
               </div>
               <div className="flex justify-between text-copper">
                 <dt>
                   {effectivePaymentChoice === "deposit"
-                    ? `${bc("bk.review.deposit")} (${depositPercent}%)`
+                    ? `${bc("bk.review.deposit")} (\u2066${depositPercent}%\u2069)`
                     : bc("bk.review.dueNowFull")}
                 </dt>
                 <dd>
@@ -810,7 +810,7 @@ function CheckoutPage() {
                 : bc("bk.rate.nonRefundable")}{" "}
               ·{" "}
               {effectivePaymentChoice === "deposit"
-                ? `${depositPercent}% ${bc("bk.rate.deposit")}`
+                ? `\u2066${depositPercent}%\u2069 ${bc("bk.rate.deposit")}`
                 : bc("bk.rate.fullPrepay")}
             </p>
             <p className="mt-2 text-xs font-medium text-copper">{bc("bk.exactRoom.note")}</p>

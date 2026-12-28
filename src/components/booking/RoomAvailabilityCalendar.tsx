@@ -135,7 +135,7 @@ export function RoomAvailabilityCalendar({
           {c("selected")}
         </span>
       </div>
-      <div className="availability-calendar mt-5 border-y border-border bg-background/50 py-4">
+      <div className="availability-calendar @container mt-5 overflow-hidden border-y border-border bg-background/50 py-4">
         <Calendar
           mode="single"
           numberOfMonths={mobile ? 1 : 2}
@@ -146,10 +146,10 @@ export function RoomAvailabilityCalendar({
           dir={lang === "ar" ? "rtl" : "ltr"}
           showOutsideDays={false}
           disabled={disabled}
-          className="pointer-events-auto mx-auto w-full max-w-[760px] [--cell-size:2rem] sm:[--cell-size:2.5rem]"
+          className="pointer-events-auto mx-auto w-full max-w-[760px] [--cell-size:2.5rem]"
           classNames={{
             root: "w-full",
-            months: "relative grid w-full gap-8 md:grid-cols-2",
+            months: "relative grid w-full grid-cols-1 gap-8 @min-[620px]:grid-cols-2",
             month: "flex w-full flex-col gap-4",
             disabled: "text-muted-foreground",
             today: "rounded-md ring-1 ring-inset ring-copper",
@@ -234,7 +234,7 @@ export function RoomAvailabilityCalendar({
               }}
             >
               {c("continue")}
-              <ArrowRight />
+              <ArrowRight aria-hidden className="rtl:-scale-x-100" />
             </Link>
           ) : (
             <span>{c("continue")}</span>

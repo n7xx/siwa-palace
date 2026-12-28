@@ -163,7 +163,16 @@ export function ContactForm() {
           ).map((f) => (
             <div key={f.key} className="min-w-0">
               <label htmlFor={`contact-${f.key}`} className="mb-2 block text-sm font-medium">
-                {c(f.label)}
+                {c(f.label)}{" "}
+                {f.key === "phone" ? (
+                  <span className="font-normal text-muted-foreground">
+                    ({c("contact.optional")})
+                  </span>
+                ) : (
+                  <span aria-hidden className="text-destructive">
+                    *
+                  </span>
+                )}
               </label>
               <div className="relative">
                 <f.icon
@@ -178,6 +187,7 @@ export function ContactForm() {
                   maxLength={f.max}
                   value={form[f.key]}
                   required={f.key !== "phone"}
+                  aria-required={f.key !== "phone"}
                   aria-invalid={errors.includes(f.key)}
                   aria-describedby={errors.includes(f.key) ? `contact-${f.key}-error` : undefined}
                   onChange={(e) => update(f.key, e.target.value)}
@@ -191,7 +201,10 @@ export function ContactForm() {
           ))}
           <div className="sm:col-span-2">
             <label htmlFor="contact-message" className="mb-2 block text-sm font-medium">
-              {c("contact.message")}
+              {c("contact.message")}{" "}
+              <span aria-hidden className="text-destructive">
+                *
+              </span>
             </label>
             <textarea
               id="contact-message"

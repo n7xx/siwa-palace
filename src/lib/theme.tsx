@@ -5,7 +5,9 @@ const KEY = "siwapalace.theme";
 const ThemeContext = stableContext("Theme", { dark: false, toggle: () => {} });
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [dark, setDark] = useState(false);
+  const [dark, setDark] = useState(
+    () => typeof document !== "undefined" && document.documentElement.classList.contains("dark"),
+  );
   useEffect(() => {
     let saved: string | null = null;
     try {

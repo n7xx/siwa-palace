@@ -132,7 +132,7 @@ function FaqPage() {
   return (
     <PageShell>
       <PageIntro eyebrow={c("nav.faq")} title={c("faq.title")} />
-      <section className="mx-auto grid max-w-7xl gap-12 px-5 py-14 lg:grid-cols-12 lg:gap-16 lg:px-8 lg:py-20">
+      <section className="mx-auto grid max-w-7xl gap-12 px-5 py-14 lg:grid-cols-12 lg:gap-16 lg:px-8 lg:py-16">
         <aside className="min-w-0 lg:col-span-4">
           <div className="lg:sticky lg:top-36">
             <nav aria-label={c("nav.faq")} className="mb-10 grid border-y border-border py-2">

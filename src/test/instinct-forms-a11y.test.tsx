@@ -33,7 +33,7 @@ describe("instinct forms and accessibility batch", () => {
     const picker = readFileSync("src/components/booking/StayDatePicker.tsx", "utf8");
     expect(picker).toContain('side="bottom"');
     expect(picker).toContain("avoidCollisions");
-    expect(picker).toContain('sticky="always"');
+    expect(picker).not.toContain('sticky="always"');
     const calendar = readFileSync("src/components/booking/RoomAvailabilityCalendar.tsx", "utf8");
     expect(calendar).toContain("const [month, setMonth]");
     expect(calendar).toContain("if (checkIn) setMonth(parseISO(checkIn));");

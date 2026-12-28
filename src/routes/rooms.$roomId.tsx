@@ -171,11 +171,14 @@ function RoomDetail() {
     const ordered = cover ? [cover, ...gallery.filter((photo) => photo !== cover)] : gallery;
     const photos = ordered;
     return (
-      <PageShell>
+      <PageShell footerBookingCta={false}>
         <div className="mx-auto max-w-7xl px-5 py-12 lg:px-8">
           <Button asChild variant="link" className="px-0">
             <Link to="/rooms" search={langSearch(lang)}>
-              ← {c("stay.back")}
+              <span aria-hidden className="inline-block rtl:-scale-x-100">
+                ←
+              </span>{" "}
+              {c("stay.back")}
             </Link>
           </Button>
           <div className="mt-8 grid items-start gap-10 lg:grid-cols-12">
@@ -233,14 +236,21 @@ function RoomDetail() {
                 variant="hospitality"
                 className="mt-6 h-auto min-h-14 w-full whitespace-normal py-4 text-base"
               >
-                <Link to="/book" search={langSearch(lang)}>
+                <Link
+                  to="/book"
+                  search={(prev: Record<string, unknown>) => ({
+                    ...langSearch(lang)(prev),
+                    roomId: room.id,
+                    guests: room.minCapacity ?? 1,
+                  })}
+                >
                   {c("nav.enquire")}
                 </Link>
               </Button>
               <Button
                 asChild
-                variant="outline"
-                className="mt-3 h-auto min-h-11 w-full whitespace-normal py-2.5"
+                variant="link"
+                className="mt-2 h-auto min-h-11 w-full whitespace-normal py-2.5"
               >
                 <Link to="/contact" search={langSearch(lang)}>
                   {c("nav.contact")}
@@ -257,14 +267,17 @@ function RoomDetail() {
 
   if (!room && preference) {
     return (
-      <PageShell>
+      <PageShell footerBookingCta={false}>
         <div className="mx-auto max-w-7xl px-5 py-12 lg:px-8">
           <Link
             to="/rooms"
             search={langSearch(lang)}
             className="text-sm text-muted-foreground hover:text-copper"
           >
-            ← {c("stay.back")}
+            <span aria-hidden className="inline-block rtl:-scale-x-100">
+              ←
+            </span>{" "}
+            {c("stay.back")}
           </Link>
           <div className="mt-8 grid items-start gap-10 lg:grid-cols-12">
             <div className="min-w-0 lg:col-span-8">
@@ -288,7 +301,7 @@ function RoomDetail() {
   }
   if (!room) {
     return (
-      <PageShell>
+      <PageShell footerBookingCta={false}>
         <div className="mx-auto max-w-3xl px-5 py-32 text-center">
           <h1 className="font-display text-4xl">{c("stay.notFound")}</h1>
           <Link
@@ -306,14 +319,17 @@ function RoomDetail() {
   const photos = imgs;
 
   return (
-    <PageShell>
+    <PageShell footerBookingCta={false}>
       <div className="mx-auto max-w-7xl px-5 py-12 lg:px-8">
         <Link
           to="/rooms"
           search={langSearch(lang)}
           className="text-xs uppercase tracking-[0.16em] text-muted-foreground hover:text-copper"
         >
-          ← {c("stay.back")}
+          <span aria-hidden className="inline-block rtl:-scale-x-100">
+            ←
+          </span>{" "}
+          {c("stay.back")}
         </Link>
         <div className="mt-8 grid gap-12 lg:grid-cols-12">
           <div className="min-w-0 lg:col-span-7">
@@ -349,7 +365,12 @@ function RoomDetail() {
               <RoomPriceSummary room={room} variant="detail" />
             </div>
             <RoomAvailabilityCalendar categoryId={room.id} />
-            <Button asChild variant="hospitality" className="mt-6 h-14 w-full text-base">
+            <p className="mt-6 text-center text-sm text-muted-foreground">
+              {lang === "ar"
+                ? "أو ابعت طلب إقامة من غير ما تختار تواريخ دلوقتي"
+                : "Or send a stay request without choosing dates now"}
+            </p>
+            <Button asChild variant="outline" className="mt-3 h-12 w-full text-base">
               <Link
                 to="/book"
                 search={(prev: Record<string, unknown>) => ({
@@ -364,7 +385,6 @@ function RoomDetail() {
         </div>
         <PhysicalRoomsSection rooms={room.physicalRooms ?? []} />
       </div>
-      <HotelFactsSection />
     </PageShell>
   );
 }
