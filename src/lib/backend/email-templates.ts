@@ -69,14 +69,14 @@ const COPY: Record<
     statusEn: "Request received — awaiting confirmation",
     statusAr: "تم استلام الطلب — في انتظار التأكيد",
     en: "Thank you for choosing Siwa Palace. Our team will review availability and confirm your stay shortly. No payment has been taken online.",
-    ar: "شكرًا لاختيارك قصر سيوة. سيراجع فريقنا التوفر ويؤكد إقامتك قريبًا. لم يتم تحصيل أي مبلغ عبر الإنترنت.",
+    ar: "شكرًا لاختيارك سيوه بالاس. سيراجع فريقنا التوفر ويؤكد إقامتك قريبًا. لم يتم تحصيل أي مبلغ عبر الإنترنت.",
   },
   confirmed: {
     subject: "Your stay is confirmed",
     statusEn: "Confirmed",
     statusAr: "مؤكد",
     en: "Good news — your reservation at Siwa Palace is confirmed. We look forward to welcoming you.",
-    ar: "خبر سعيد — تم تأكيد حجزك في قصر سيوة. نتطلع لاستقبالك.",
+    ar: "خبر سعيد — تم تأكيد حجزك في سيوه بالاس. نتطلع لاستقبالك.",
   },
   rejected: {
     subject: "We could not confirm your reservation request",
@@ -90,14 +90,14 @@ const COPY: Record<
     statusEn: "Cancelled",
     statusAr: "ملغي",
     en: "Your reservation at Siwa Palace has been cancelled. If this was not expected, please contact us.",
-    ar: "تم إلغاء حجزك في قصر سيوة. إذا لم يكن ذلك متوقعًا، يرجى التواصل معنا.",
+    ar: "تم إلغاء حجزك في سيوه بالاس. إذا لم يكن ذلك متوقعًا، يرجى التواصل معنا.",
   },
   dates_changed: {
     subject: "Your reservation dates have changed",
     statusEn: "Dates updated",
     statusAr: "تم تعديل التواريخ",
     en: "The dates of your reservation at Siwa Palace have been updated. Please review the new details below.",
-    ar: "تم تعديل تواريخ حجزك في قصر سيوة. يرجى مراجعة التفاصيل الجديدة أدناه.",
+    ar: "تم تعديل تواريخ حجزك في سيوه بالاس. يرجى مراجعة التفاصيل الجديدة أدناه.",
   },
 };
 

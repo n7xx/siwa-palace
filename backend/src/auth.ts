@@ -45,7 +45,7 @@ const AUTH_MAIL_COPY: Record<
       "Welcome to Siwa Palace. Confirm this email address to finish setting up your account and keep your reservations in one place.",
     arabicTitle: "أكد بريدك الإلكتروني",
     arabic:
-      "مرحبًا بك في قصر سيوة. أكد عنوان البريد الإلكتروني هذا لإكمال إعداد حسابك وحفظ حجوزاتك في مكان واحد.",
+      "مرحبًا بك في سيوه بالاس. أكد عنوان البريد الإلكتروني هذا لإكمال إعداد حسابك وحفظ حجوزاتك في مكان واحد.",
   },
   "reset-password": {
     subject: "Reset your Siwa Palace password",
@@ -56,7 +56,7 @@ const AUTH_MAIL_COPY: Record<
       "We received a request to reset your Siwa Palace password. Use the secure button below to choose a new one.",
     arabicTitle: "إعادة تعيين كلمة المرور",
     arabic:
-      "تلقينا طلبًا لإعادة تعيين كلمة مرور حسابك في قصر سيوة. استخدم الزر الآمن أدناه لاختيار كلمة مرور جديدة.",
+      "تلقينا طلبًا لإعادة تعيين كلمة مرور حسابك في سيوه بالاس. استخدم الزر الآمن أدناه لاختيار كلمة مرور جديدة.",
   },
   "change-email": {
     subject: "Confirm your Siwa Palace email change",
@@ -67,7 +67,7 @@ const AUTH_MAIL_COPY: Record<
       "Confirm this address to finish changing the email on your Siwa Palace account. Your account stays unchanged until you confirm.",
     arabicTitle: "تأكيد البريد الإلكتروني الجديد",
     arabic:
-      "أكد هذا العنوان لإكمال تغيير البريد الإلكتروني في حسابك بقصر سيوة. لن يتغير حسابك قبل التأكيد.",
+      "أكد هذا العنوان لإكمال تغيير البريد الإلكتروني في حسابك بسيوه بالاس. لن يتغير حسابك قبل التأكيد.",
   },
 };
 

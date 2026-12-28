@@ -189,7 +189,7 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
               `You have been invited to join Siwa Palace as ${invitation.role}. Accept the invitation, then sign in with this verified email address.`,
             ],
             arabicParagraph:
-              "تمت دعوتك للانضمام إلى فريق قصر سيوة. اقبل الدعوة ثم سجل الدخول بعنوان البريد الإلكتروني الموثق هذا.",
+              "تمت دعوتك للانضمام إلى فريق سيوه بالاس. اقبل الدعوة ثم سجل الدخول بعنوان البريد الإلكتروني الموثق هذا.",
             details: [
               { label: "Role", value: invitation.role },
               { label: "Invitation expires", value: expiresAt },

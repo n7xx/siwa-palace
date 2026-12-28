@@ -18,6 +18,7 @@ export const HOTEL_FACTS = {
     "سيوة بالاس",
     "سيوه بالاس",
     "فندق سيوة بالاس",
+    "قصر سيوة",
   ],
   streetAddress: "El-Shahayem Street",
   locality: "Siwa Oasis",
