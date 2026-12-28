@@ -250,7 +250,7 @@ export function renderBrandedEmail(content: BrandedEmailContent): { html: string
       <div style="font-family:'Cormorant Garamond',Georgia,serif;font-size:21px;font-weight:600;color:${b.earth}">${escapeEmailHtml(senderName)}</div>
       <p style="margin:6px 0 0;font-size:13px;line-height:1.65;color:${b.muted}">Salt lakes, palm groves and kershef walls in the heart of Siwa Oasis.<br>
       <a href="${escapeEmailHtml(siteUrl)}" style="color:${b.sky};font-weight:700;text-decoration:none">${escapeEmailHtml(siteUrl.replace(/^https?:\/\//, ""))}</a>
-      &nbsp;·&nbsp; <span dir="rtl" lang="ar">قصر سيوة، واحة سيوة، مصر</span><br>
+      &nbsp;·&nbsp; <span dir="rtl" lang="ar">سيوه بالاس، واحة سيوة، مصر</span><br>
       <a href="mailto:no-reply@siwapalace.com" style="color:${b.sky};font-weight:700;text-decoration:none">no-reply@siwapalace.com</a></p>
     </td>
   </tr>

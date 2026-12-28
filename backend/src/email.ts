@@ -265,7 +265,7 @@ const GUEST_COPY: Record<
     intro:
       "Thank you for choosing Siwa Palace. Our team will review availability and confirm your stay shortly. No payment has been taken online.",
     arabic:
-      "شكرًا لاختيارك قصر سيوة. سيراجع فريقنا التوفر ويؤكد إقامتك قريبًا. لم يتم تحصيل أي مبلغ عبر الإنترنت.",
+      "شكرًا لاختيارك سيوه بالاس. سيراجع فريقنا التوفر ويؤكد إقامتك قريبًا. لم يتم تحصيل أي مبلغ عبر الإنترنت.",
     arabicTitle: "استلمنا طلب الحجز",
     status: "Request received · awaiting confirmation",
     next: [
@@ -279,7 +279,7 @@ const GUEST_COPY: Record<
     title: "Your stay is confirmed",
     intro:
       "Good news. Your reservation at Siwa Palace is confirmed. We look forward to welcoming you to the oasis.",
-    arabic: "خبر سعيد. تم تأكيد حجزك في قصر سيوة، ونتطلع لاستقبالك في الواحة.",
+    arabic: "خبر سعيد. تم تأكيد حجزك في سيوه بالاس، ونتطلع لاستقبالك في الواحة.",
     arabicTitle: "تم تأكيد إقامتك",
     status: "Confirmed",
     next: [
@@ -304,7 +304,7 @@ const GUEST_COPY: Record<
     title: "Your reservation was cancelled",
     intro:
       "Your reservation at Siwa Palace has been cancelled. If this was not expected, please contact us.",
-    arabic: "تم إلغاء حجزك في قصر سيوة. إذا لم يكن ذلك متوقعًا، يرجى التواصل معنا.",
+    arabic: "تم إلغاء حجزك في سيوه بالاس. إذا لم يكن ذلك متوقعًا، يرجى التواصل معنا.",
     arabicTitle: "تم إلغاء الحجز",
     status: "Cancelled",
     next: [
@@ -317,7 +317,7 @@ const GUEST_COPY: Record<
     title: "Your dates have changed",
     intro:
       "The dates of your reservation at Siwa Palace have been updated. Please review the new details below.",
-    arabic: "تم تعديل تواريخ حجزك في قصر سيوة. يرجى مراجعة التفاصيل الجديدة أدناه.",
+    arabic: "تم تعديل تواريخ حجزك في سيوه بالاس. يرجى مراجعة التفاصيل الجديدة أدناه.",
     arabicTitle: "تم تعديل تواريخ الحجز",
     status: "Dates updated",
     next: ["Review the new dates and total below.", "Contact us if anything looks incorrect."],
@@ -342,7 +342,7 @@ const GUEST_COPY: Record<
     title: "Thank you, payment received",
     intro:
       "We received your payment for this Siwa Palace reservation. The amount paid and any remaining amount are shown clearly below.",
-    arabic: "استلمنا دفعتك الخاصة بحجز قصر سيوة. يظهر المبلغ المدفوع وأي مبلغ متبق بوضوح أدناه.",
+    arabic: "استلمنا دفعتك الخاصة بحجز سيوه بالاس. يظهر المبلغ المدفوع وأي مبلغ متبق بوضوح أدناه.",
     arabicTitle: "شكرًا لك، تم استلام الدفع",
     status: "Payment received",
     next: [
