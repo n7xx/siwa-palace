@@ -16,6 +16,7 @@ import {
 import { Route as RoomRoute } from "@/routes/rooms.$roomId";
 import { Route as AboutRoute } from "@/routes/about";
 import { Route as FaqRoute } from "@/routes/faq";
+import { Route as HomeRoute } from "@/routes/index";
 import { lodgingJsonLd } from "@/lib/social-metadata";
 import { factsFaq, factsText, ROOM_TYPE_FACTS } from "@/lib/seo-facts";
 
@@ -152,6 +153,28 @@ describe("SEO AEO verified facts", () => {
     expect(ar.meta.find((entry) => entry.name === "description")?.content).toContain("51.30");
     expect(en.scripts.map((entry) => entry.children).join(" ")).toContain('"HotelRoom"');
     expect(roomTypeJsonLd("double")?.children).toContain('"price":"51.30"');
+  });
+
+  it("names the lodge aliases in home title and descriptions", () => {
+    const headFor = (lang: string) =>
+      (
+        HomeRoute as unknown as {
+          options: {
+            head: (ctx: unknown) => {
+              meta: { title?: string; name?: string; content?: string }[];
+            };
+          };
+        }
+      ).options.head({ match: { search: { lang } } });
+    const en = headFor("en");
+    const ar = headFor("ar");
+    expect(en.meta.find((entry) => entry.title)?.title).toContain("Siwa Palace Eco-Lodge");
+    expect(en.meta.find((entry) => entry.name === "description")?.content).toContain(
+      "Siwa Palace Lodge",
+    );
+    expect(ar.meta.find((entry) => entry.name === "description")?.content).toContain(
+      "سيوه بالاس",
+    );
   });
 
   it("publishes Arabic SSR metadata beyond the home and rooms pages", () => {
