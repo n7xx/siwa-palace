@@ -196,7 +196,7 @@ describe("Instinct #42 contact settings source", () => {
     expect(readFileSync("src/routes/contact.tsx", "utf8")).toContain("data.settings.contact");
   });
 
-  it("keeps empty owner contact empty and does not erase it with booking defaults", async () => {
+  it("falls back to the settled official phone and does not erase owner contact with booking defaults", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () =>
@@ -215,7 +215,12 @@ describe("Instinct #42 contact settings source", () => {
       ),
     );
     const site = await fetchApiSiteData();
-    expect(site.settings.contact).toEqual({ phone: "", email: "", address: "", mapUrl: "" });
+    expect(site.settings.contact).toEqual({
+      phone: "+20 10 15899245",
+      email: "",
+      address: "",
+      mapUrl: "",
+    });
 
     const editorial = seedData();
     editorial.settings.contact = {

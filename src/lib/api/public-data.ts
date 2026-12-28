@@ -1,4 +1,5 @@
 import { apiJson } from "./client";
+import { HOTEL_FACTS } from "@/lib/seo-facts";
 import { apiPublicAvailability } from "./contracts-core";
 import {
   invalidResponse,
@@ -42,7 +43,7 @@ export function defaultApiSiteSettings(): Settings {
     depositPercent: 0,
     childrenEnabled: true,
     maxOccupancyPerRoom: 3,
-    contact: { phone: "", email: "", address: "", mapUrl: "" },
+    contact: { phone: HOTEL_FACTS.telephone, email: "", address: "", mapUrl: "" },
     checkInTime: "14:00",
     checkOutTime: "12:00",
     cancellationPolicy: l7(null),
@@ -108,7 +109,7 @@ export function parseApiSiteData(value: unknown): StoreData {
           // Phone/email are owner-entered in admin settings and exposed
           // by /public/site; the footer and contact page read them from
           // here, so they no longer depend on the booking-rooms fetch.
-          phone: str(settingsRow, "contact_phone"),
+          phone: str(settingsRow, "contact_phone") || HOTEL_FACTS.telephone,
           email: str(settingsRow, "contact_email"),
           address: str(settingsRow, "contact_address"),
           mapUrl: str(settingsRow, "contact_map_url"),
