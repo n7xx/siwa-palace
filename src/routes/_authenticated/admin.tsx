@@ -551,6 +551,17 @@ function AdminShell({
             </Button>
             <AdminNotifications />
             <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="min-h-11 shrink-0 px-2.5 md:hidden"
+            >
+              <Link to="/" title={t("admin.backToSite")} aria-label={t("admin.backToSite")}>
+                <ExternalLink aria-hidden />
+                <span className="hidden min-[400px]:inline">{t("admin.backToSite")}</span>
+              </Link>
+            </Button>
+            <Button
               type="button"
               variant="outline"
               size="sm"
