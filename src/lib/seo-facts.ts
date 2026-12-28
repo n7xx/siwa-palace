@@ -119,7 +119,7 @@ export function factsText(lang: string): {
 }
 
 /** Last date the published facts or public pages materially changed. */
-export const PUBLIC_CONTENT_LASTMOD = "2026-12-27";
+export const PUBLIC_CONTENT_LASTMOD = "2026-12-28";
 
 /**
  * Original FAQ copy covering the questions guests ask on listing
