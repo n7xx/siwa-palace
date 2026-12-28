@@ -221,6 +221,10 @@ describe("SEO AEO verified facts", () => {
       const offers = entry.item["offers"] as Record<string, unknown>;
       expect(offers["priceCurrency"]).toBe("USD");
       expect(offers["availabilityStarts"]).toBe("2026-12-28");
+      // itemOffered must stay a bare @id reference: a second full
+      // Product copy with the same @id made Google report a critical
+      // Duplicate field 'brand' in Merchant listings.
+      expect(offers["itemOffered"]).toEqual({ "@id": entry.item["@id"] });
     }
 
     const roomType = JSON.parse(roomTypeJsonLd("double")?.children ?? "{}") as Record<
@@ -235,6 +239,7 @@ describe("SEO AEO verified facts", () => {
     const roomOffers = roomType["offers"] as Record<string, unknown>;
     expect(roomOffers["priceCurrency"]).toBe("USD");
     expect(roomOffers["availabilityStarts"]).toBe("2026-12-28");
+    expect(roomOffers["itemOffered"]).toEqual({ "@id": roomType["@id"] });
   });
 
   it("publishes Arabic FAQ metadata and breadcrumb in SSR", async () => {
