@@ -32,6 +32,8 @@ describe("premium dashboard sidebar", () => {
     expect(admin).toContain('collapsed ? "w-[5.5rem]" : "w-72"');
     expect(admin).toContain("admin-mobile-nav");
     expect(admin).toContain("admin-mobile-nav-link");
+    expect(admin).toContain('className="min-h-11 shrink-0 px-2.5 md:hidden"');
+    expect(admin).toContain('<Link to="/" title={t("admin.backToSite")}');
     expect(css).toContain('.admin-mobile-nav-link[data-status="active"]');
     expect(css).toContain(".admin-nav-badge");
     expect(admin).toContain(
