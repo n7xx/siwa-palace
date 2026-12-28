@@ -9,13 +9,13 @@ describe("public rooms, gallery, about and impressions", () => {
     expect(home.indexOf('id="property-rooms"')).toBeGreaterThan(-1);
     expect(home.indexOf('id="property-rooms"')).toBeLessThan(home.indexOf("<HotelFactsSection />"));
     const rooms = read("../routes/rooms.index.tsx");
-    expect(rooms.indexOf("stay.roomsTitle")).toBeGreaterThan(-1);
-    expect(rooms.indexOf("stay.roomsTitle")).toBeLessThan(rooms.indexOf("<HotelFactsSection />"));
+    expect(rooms.indexOf("اختر غرفتك")).toBeGreaterThan(-1);
+    expect(rooms.indexOf("اختر غرفتك")).toBeLessThan(rooms.indexOf("<HotelFactsSection />"));
   });
 
-  it("shows only the curated home-impressions set in the public gallery", () => {
+  it("shows every active category in the public gallery", () => {
     const gallery = read("../routes/gallery.tsx");
-    expect(gallery).toContain("category.slug === MEDIA_SLOTS.homeImpressions");
+    expect(gallery).toContain("category.active");
     expect(gallery).toContain("g.visible");
     expect(gallery).not.toContain("supplementaryGroups");
     expect(gallery).not.toContain("groupGalleryItems");
@@ -38,7 +38,7 @@ describe("public rooms, gallery, about and impressions", () => {
     expect(home).toContain("resolveMediaItems(data, MEDIA_SLOTS.homeImpressions)");
     expect(home).not.toContain("const ownerImpressions = curated.slice");
     expect(home).toContain('photoCaptionText(img.caption, lang, l("photos"))');
-    const ar = read("../lib/tuple-copy/ar.ts");
+    const ar = read("../lib/tuple-copy/ar-public.ts");
     expect(ar).toContain('"home.galleryTitle": "أجمل صور الفندق"');
     expect(ar).not.toContain("الضوء والماء والأرض");
     const en = read("../lib/tuple-copy/en.ts");

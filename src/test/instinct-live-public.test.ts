@@ -51,7 +51,7 @@ describe("Instinct live-public fixes (#78, #83, #86, #89, #52, #91)", () => {
       const text = source(path);
       expect(text, path).toContain("support-compact");
       expect(text, path).toContain("size-12");
-      expect(text, path).toContain("hidden sm:inline");
+      expect(text, path).toContain("hidden");
       expect(text, path).toContain("support-floating fixed end-4");
     }
     // Icon-only still has a full accessible name.

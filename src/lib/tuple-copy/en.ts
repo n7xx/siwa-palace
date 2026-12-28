@@ -208,6 +208,7 @@ export const siteData = {
     "Send your message to the hotel team. It is saved for the team, and any reply goes to the email address you provide.",
   "contact.subject": "Subject",
   "contact.message": "Your message",
+  "contact.optional": "optional",
   "contact.prepare": "Send message",
   "contact.ready": "Message received — thank you",
   "contact.invalid":

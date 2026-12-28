@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { format, parseISO } from "date-fns";
-import { CalendarDays } from "lucide-react";
+import { CalendarDays, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -63,14 +63,23 @@ export function StayDatePicker({
         sideOffset={8}
         avoidCollisions
         collisionPadding={12}
-        sticky="always"
         aria-label={label}
         className="max-h-[calc(100dvh-1.5rem)] w-auto max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-xl border-border bg-card p-0 text-card-foreground shadow-lg"
         dir={lang === "ar" ? "rtl" : "ltr"}
       >
         <div className="flex items-center gap-2 border-b border-border bg-secondary/50 px-5 py-3">
           <CalendarDays className="size-4 text-copper" aria-hidden="true" />
-          <span className="text-sm font-medium">{label}</span>
+          <span className="flex-1 text-sm font-medium">{label}</span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-11"
+            aria-label={lang === "ar" ? "إغلاق" : "Close"}
+            onClick={() => setOpen(false)}
+          >
+            <X aria-hidden />
+          </Button>
         </div>
         <Calendar
           key={value || min}

@@ -37,7 +37,7 @@ export function DiscountBadge({
     >
       <BadgePercent size={15} aria-hidden />
       <span>
-        {discount.percent}% {bc("bk.discount.off")}
+        <bdi dir="ltr">{discount.percent}%</bdi> {bc("bk.discount.off")}
       </span>
       <span className="font-medium opacity-90">
         {bc("bk.discount.until")} {formatDate(discount.end, lang)}

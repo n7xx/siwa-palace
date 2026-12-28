@@ -20,9 +20,11 @@ describe("footer destinations use current factual content", () => {
     const contact = source("src/routes/contact.tsx");
     expect(contact).not.toContain("PropertyFactsBar");
     expect(contact).not.toContain('l("distance")');
-    expect(contact).toContain('c("contact.locationBody")');
+    expect(contact).toContain("51714");
     for (const lang of ["en", "ar", "fr", "de", "it", "es", "ru"]) {
-      const copy = source(`src/lib/tuple-copy/${lang}.ts`);
+      const copy =
+        source(`src/lib/tuple-copy/${lang}.ts`) +
+        (lang === "ar" ? source("src/lib/tuple-copy/ar-public.ts") : "");
       expect(copy).toContain('"faq.a3"');
       expect(copy).toContain('"faq.a4"');
       expect(copy).toContain('"footer.privacy"');
@@ -54,7 +56,9 @@ describe("footer destinations use current factual content", () => {
 
   it("FAQ names Tab Advance Booking in every hand-written language", () => {
     for (const lang of ["en", "ar", "fr", "de", "it", "es", "ru"]) {
-      const copy = source(`src/lib/tuple-copy/${lang}.ts`);
+      const copy =
+        source(`src/lib/tuple-copy/${lang}.ts`) +
+        (lang === "ar" ? source("src/lib/tuple-copy/ar-public.ts") : "");
       const answer = copy.match(/"faq\.a2":\s*\n\s*"([^"]*)"/)?.[1] ?? "";
       expect(answer).toContain("Tab Advance Booking");
       expect(answer).toContain("Tab");

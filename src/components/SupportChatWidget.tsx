@@ -343,14 +343,14 @@ export function SupportChatWidget({ guest = false }: { guest?: boolean }) {
         // covers as little content, footer and form fields as possible,
         // labelled pill from sm up. The accessible name always carries
         // the full label.
-        className="support-compact relative size-12 rounded-full border border-copper/40 bg-gradient-to-br from-primary to-copper p-0 font-extrabold text-primary-foreground shadow-[0_20px_44px_-20px_rgba(0,0,0,0.9)] transition hover:-translate-y-0.5 hover:from-primary hover:to-copper focus-visible:ring-4 focus-visible:ring-copper/30 sm:h-12 sm:w-auto sm:px-5"
+        className="support-compact relative size-12 rounded-full border border-copper/40 bg-gradient-to-br from-primary to-copper p-0 font-extrabold text-primary-foreground shadow-[0_20px_44px_-20px_rgba(0,0,0,0.9)] transition hover:-translate-y-0.5 hover:from-primary hover:to-copper focus-visible:ring-4 focus-visible:ring-copper/30 "
         aria-expanded={open}
         aria-label={unread > 0 ? `${copy("open")}: ${unread} ${copy("unread")}` : copy("open")}
         title={copy("title")}
         onClick={() => setOpen((value) => !value)}
       >
         {open ? <X aria-hidden /> : <MessageCircle aria-hidden />}
-        <span className="hidden sm:inline">{copy("title")}</span>
+        <span className="hidden">{copy("title")}</span>
         {unread > 0 && (
           <span
             aria-hidden

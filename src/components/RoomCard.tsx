@@ -46,7 +46,11 @@ export function RoomCard({ room }: { room: Room }) {
           </Link>
         </h3>
         <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
-          {c("stay.sleeps")} {room.minCapacity ?? 1}–{room.capacity}
+          {(room.minCapacity ?? 1) === room.capacity
+            ? lang === "ar"
+              ? "يتسع لضيف واحد"
+              : "Sleeps 1 guest"
+            : `${c("stay.sleeps")} ${room.minCapacity ?? 1}–${room.capacity}`}
           {room.physicalRooms?.[0]?.beds ? (
             <>
               <span aria-hidden className="mx-2 text-copper">

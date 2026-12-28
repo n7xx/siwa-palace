@@ -146,7 +146,7 @@ function StayPage() {
                         search={langSearch(lang)}
                       >
                         {c("room.viewPhotos")}
-                        <ArrowUpRight aria-hidden />
+                        <ArrowUpRight aria-hidden className="rtl:-scale-x-100" />
                       </Link>
                     </Button>
                     <Button asChild variant="link" className="mt-2 w-full">
@@ -170,10 +170,11 @@ function StayPage() {
         </section>
       )}
       {rooms.length > 0 && (
-        <section className="mx-auto max-w-7xl px-5 py-16 lg:px-8 lg:py-20">
+        <section className="mx-auto max-w-7xl px-5 py-16 lg:px-8 lg:py-16">
           <div className="border-b border-border pb-8">
-            <p className="section-eyebrow">{c("home.stayEyebrow")}</p>
-            <h2 className="mt-3 font-display text-4xl sm:text-5xl">{c("stay.roomsTitle")}</h2>
+            <h2 className="font-display text-4xl sm:text-5xl">
+              {lang === "ar" ? "اختر غرفتك" : "Choose your room"}
+            </h2>
           </div>
           <div className="mt-9 grid gap-6 md:grid-cols-2">
             {rooms.map((r) =>
@@ -201,7 +202,7 @@ function StayPage() {
 
       <HotelFactsSection />
 
-      <section className="mx-auto grid max-w-7xl items-center gap-12 px-5 py-20 md:grid-cols-12 lg:px-8">
+      <section className="mx-auto grid max-w-7xl items-center gap-12 px-5 py-12 md:grid-cols-12 lg:px-8">
         <div className="md:col-span-6">
           <h2 className="font-display text-4xl md:text-5xl">{c("stay.howTitle")}</h2>
           <ol className="mt-10 space-y-8">

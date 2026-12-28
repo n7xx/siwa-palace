@@ -104,55 +104,46 @@ function GalleryPage() {
   // and return focus to the thumbnail on close like the Radix dialogs do.
   useFocusTrap(open !== null, lightboxRef);
 
-  // The public gallery shows the owner-selected set only: visible items
-  // assigned to the curated home-impressions category. Every other upload
-  // (other categories, uncategorized items and room photographs) stays in
-  // the dashboard / on its own page instead of flooding this gallery.
-  // Selecting a photograph for the gallery is done by assigning it to
-  // home-impressions in Admin -> Gallery; hiding it (visible off) or
-  // deactivating that category removes it here too.
+  // The public gallery shows every visible owner photograph in its
+  // active dashboard category, grouped by category. Home keeps its
+  // curated five; the gallery page is the full set. Duplicate uploads
+  // of the same file collapse to one item.
   const ownerGroups = useMemo<DisplayGroup[]>(() => {
-    const curated = data.gallery
+    const seen = new Set<string>();
+    const groups = new Map<string, DisplayGroup>();
+    const items = data.gallery
       .filter((g) => {
         if (!g.visible || g.isPlaceholder || g.sample) return false;
         if (!isRenderableMediaUrl(galleryDisplayUrl(g))) return false;
         const category = galleryItemCategory(data.galleryCategories, g);
-        if (category) return category.slug === MEDIA_SLOTS.homeImpressions && category.active;
-        // Legacy payloads without category records resolve by slug alone.
-        return g.category === MEDIA_SLOTS.homeImpressions;
+        if (category && !category.active) return false;
+        const src = galleryDisplayUrl(g);
+        if (seen.has(src)) return false;
+        seen.add(src);
+        return true;
       })
       .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
-    if (curated.length === 0) return [];
-    const category = galleryItemCategory(data.galleryCategories, curated[0]!);
-    const title = category ? galleryCategoryLabel(category, lang) : c("home.galleryTitle");
-    return [
-      {
-        key: MEDIA_SLOTS.homeImpressions,
-        title,
-        items: curated.map((g) => ({
-          id: g.id,
-          src: galleryDisplayUrl(g),
-          srcSet: gallerySrcSet(g),
-          // g.alt is a single owner-typed string; only show it in
-          // English, other languages fall back to the group label
-          // instead of leaking English alt text.
-          alt: photoCaptionText(
-            g.caption,
-            lang,
-            (lang === "en" && g.alt && !/\b(photo\s+\d+|hero)\s*$/i.test(g.alt) ? g.alt : "") ||
-              `${title} - ${lang === "ar" ? "سيوة بالاس، واحة سيوة" : "Siwa Palace, Siwa Oasis"}`,
-          ),
-          caption: photoCaptionText(
-            g.caption,
-            lang,
-            `${title} - ${lang === "ar" ? "سيوة بالاس، واحة سيوة" : "Siwa Palace, Siwa Oasis"}`,
-          ),
-          kind: "owner" as const,
-          type: g.type,
-          categoryLabel: title,
-        })),
-      },
-    ];
+    for (const g of items) {
+      const category = galleryItemCategory(data.galleryCategories, g);
+      const key = category?.slug ?? g.category ?? "uncategorized";
+      const title = category ? galleryCategoryLabel(category, lang) : c("home.galleryTitle");
+      const fallback = `${title} - ${lang === "ar" ? "سيوة بالاس، واحة سيوة" : "Siwa Palace, Siwa Oasis"}`;
+      const caption = photoCaptionText(g.caption, lang, "");
+      if (!groups.has(key)) groups.set(key, { key, title, items: [] });
+      groups.get(key)!.items.push({
+        id: g.id,
+        src: galleryDisplayUrl(g),
+        srcSet: gallerySrcSet(g),
+        alt:
+          caption ||
+          (lang === "en" && g.alt && !/\b(photo\s+\d+|hero)\s*$/i.test(g.alt) ? g.alt : fallback),
+        caption,
+        kind: "owner" as const,
+        type: g.type,
+        categoryLabel: title,
+      });
+    }
+    return [...groups.values()];
   }, [data.gallery, data.galleryCategories, lang, c]);
 
   const visibleGroups = (groups: DisplayGroup[]) =>
@@ -302,12 +293,11 @@ function GalleryPage() {
                       )}
                       <span className="absolute bottom-3 end-3 rounded-full bg-ink/70 p-2 text-ink-foreground"></span>
                     </Button>
-                    <figcaption className="mt-2 flex justify-between gap-3 text-xs text-muted-foreground">
-                      <span>{it.caption}</span>
-                      <span className="text-[10px] leading-relaxed">
-                        {it.categoryLabel ?? ui("Siwa Palace")}
-                      </span>
-                    </figcaption>
+                    {it.caption && (
+                      <figcaption className="mt-2 text-xs text-muted-foreground">
+                        {it.caption}
+                      </figcaption>
+                    )}
                   </figure>
                 );
               })}
@@ -321,7 +311,7 @@ function GalleryPage() {
           ref={lightboxRef}
           role="dialog"
           aria-modal="true"
-          aria-label={cur.caption}
+          aria-label={cur.caption || cur.alt}
           className="fixed inset-0 z-[70] flex flex-col bg-ink text-ink-foreground"
           onClick={() => setOpen(null)}
         >

@@ -162,7 +162,7 @@ function GuestStepper({
           type="button"
           variant="outline"
           size="icon"
-          className="size-9 rounded-full border-input bg-card text-foreground shadow-none hover:border-copper hover:bg-secondary hover:text-foreground focus-visible:ring-copper disabled:opacity-70 dark:border-foreground/45 dark:bg-secondary dark:text-foreground dark:hover:bg-accent"
+          className="size-11 rounded-full border-input bg-card text-foreground shadow-none hover:border-copper hover:bg-secondary hover:text-foreground focus-visible:ring-copper disabled:opacity-70 dark:border-foreground/45 dark:bg-secondary dark:text-foreground dark:hover:bg-accent"
           disabled={value <= min}
           onClick={() => onChange(value - 1)}
           aria-label={`${label} −`}
@@ -180,7 +180,7 @@ function GuestStepper({
           type="button"
           variant="outline"
           size="icon"
-          className="size-9 rounded-full border-input bg-card text-foreground shadow-none hover:border-copper hover:bg-secondary hover:text-foreground focus-visible:ring-copper disabled:opacity-70 dark:border-foreground/45 dark:bg-secondary dark:text-foreground dark:hover:bg-accent"
+          className="size-11 rounded-full border-input bg-card text-foreground shadow-none hover:border-copper hover:bg-secondary hover:text-foreground focus-visible:ring-copper disabled:opacity-70 dark:border-foreground/45 dark:bg-secondary dark:text-foreground dark:hover:bg-accent"
           disabled={value >= max}
           onClick={() => onChange(value + 1)}
           aria-label={`${label} +`}
@@ -213,7 +213,7 @@ function BookPage() {
     return {
       checkIn,
       checkOut: s.checkOut ?? addCalendarDays(checkIn, 1),
-      adults: s.adults ?? 1,
+      adults: s.adults ?? s.guests ?? (s.preference === "triple" ? 2 : 1),
       children: s.children ?? 0,
       rooms: s.rooms ?? 1,
     };
@@ -225,7 +225,7 @@ function BookPage() {
   const [errors, setErrors] = useState<StaySearchIssue[]>([]);
   const [searched, setSearched] = useState(true);
   const [maxPrice, setMaxPrice] = useState<number>(0);
-  const [catFilter, setCatFilter] = useState("");
+  const [catFilter, setCatFilter] = useState(s.roomId ?? "");
   const [sort, setSort] = useState<"priceAsc" | "priceDesc" | "capacity">("priceAsc");
   const [guestsOpen, setGuestsOpen] = useState(false);
 
@@ -354,6 +354,16 @@ function BookPage() {
       (!catFilter || cat.id === catFilter)
     );
   });
+  const occupancyExcluded = publicCategories.filter(
+    (cat) =>
+      guestsPerRoomDistribution(
+        f.adults + f.children,
+        f.rooms,
+        minOccupancyFor(cat),
+        cat.maxOccupancy,
+      ) === null &&
+      (!catFilter || cat.id === catFilter),
+  );
   const showFilters =
     searched &&
     ready &&
@@ -527,7 +537,7 @@ function BookPage() {
         )}
 
         {searched && valid && (
-          <div className="mt-10 min-h-[57rem] sm:min-h-[40rem] lg:min-h-[31rem]">
+          <div className="mt-10">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <h2 className="font-display text-2xl">
                 {bc("bk.results.title")} · {bookingCount(lang, nights, "bk.results.nights")}
@@ -747,6 +757,38 @@ function BookPage() {
                 })}
               </ul>
             )}
+          </div>
+        )}
+        {searched && valid && occupancyExcluded.length > 0 && (
+          <div className="mt-6 space-y-3">
+            {occupancyExcluded.map((cat) => (
+              <div
+                key={cat.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-border p-5 opacity-80"
+              >
+                <p className="text-sm">
+                  <span className="font-display text-xl">{pick(cat.name, lang)}</span>
+                  <span className="mt-1 block text-muted-foreground">
+                    {lang === "ar"
+                      ? `الغرفة دي تحتاج ${minOccupancyFor(cat)} ضيوف على الأقل في الغرفة الواحدة، وعدد الضيوف الحالي مش مناسب لها.`
+                      : `This room needs at least ${minOccupancyFor(cat)} guests per room, so it does not fit the current guest count.`}
+                  </span>
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11"
+                  onClick={() =>
+                    setF((prev) => ({
+                      ...prev,
+                      adults: Math.max(prev.adults, minOccupancyFor(cat) * prev.rooms),
+                    }))
+                  }
+                >
+                  {lang === "ar" ? "زوّد عدد الضيوف" : "Add guests"}
+                </Button>
+              </div>
+            ))}
           </div>
         )}
       </section>

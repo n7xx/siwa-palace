@@ -1,5 +1,6 @@
 import type { Lang } from "./types";
 import { interfaceData as enInterface, siteData as enSite } from "./tuple-copy/en";
+import { interfaceData as arInterface, siteData as arSite } from "./tuple-copy/ar-public";
 
 /**
  * Tuple copy split per locale, following the i18n catalog pattern from
@@ -32,7 +33,10 @@ const ENGLISH: Partial<CopyData> = {
   siteData: enSite,
 };
 
-const DATA: Partial<Record<Lang, Partial<CopyData>>> = { en: ENGLISH };
+const DATA: Partial<Record<Lang, Partial<CopyData>>> = {
+  en: ENGLISH,
+  ar: { interfaceData: arInterface, siteData: arSite },
+};
 
 /**
  * A surface copy module registers its English data on import, so the
@@ -52,7 +56,7 @@ const LOADERS: Record<Exclude<Lang, "en">, () => Promise<CopyData>> = {
 };
 
 export async function loadTupleCopy(lang: Lang): Promise<void> {
-  if (DATA[lang]) return;
+  if (DATA[lang]?.dashboardData) return;
   DATA[lang] = await LOADERS[lang as Exclude<Lang, "en">]();
 }
 

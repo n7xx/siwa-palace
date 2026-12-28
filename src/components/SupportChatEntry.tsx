@@ -26,6 +26,7 @@ export function SupportChatEntry({ variant = "floating" }: { variant?: "floating
   const { pathname } = useLocation();
   const kind = supportChatEntryKind({ loading, user, roles, pathname });
 
+  if (variant === "floating" && pathname === "/contact") return null;
   if (variant === "floating" && (kind === "customer" || kind === "guest")) {
     return (
       <Suspense fallback={null}>
@@ -42,7 +43,7 @@ export function SupportChatEntry({ variant = "floating" }: { variant?: "floating
         size="lg"
         className={
           variant === "floating"
-            ? "support-compact size-12 rounded-full p-0 shadow-lg sm:h-12 sm:w-auto sm:px-5"
+            ? "support-compact size-12 rounded-full p-0 shadow-lg"
             : "min-h-12 shrink-0"
         }
         onClick={requestSupportChatOpen}
@@ -50,9 +51,7 @@ export function SupportChatEntry({ variant = "floating" }: { variant?: "floating
         title={copy("title")}
       >
         <MessageCircle aria-hidden />
-        <span className={variant === "floating" ? "hidden sm:inline" : undefined}>
-          {copy("open")}
-        </span>
+        <span className={variant === "floating" ? "hidden" : undefined}>{copy("open")}</span>
       </Button>
     ) : kind === "staff" ? (
       <Button
@@ -60,13 +59,13 @@ export function SupportChatEntry({ variant = "floating" }: { variant?: "floating
         size="lg"
         className={
           variant === "floating"
-            ? "support-compact size-12 rounded-full p-0 shadow-lg sm:h-12 sm:w-auto sm:px-5"
+            ? "support-compact size-12 rounded-full p-0 shadow-lg"
             : "min-h-12 shrink-0"
         }
       >
         <Link to="/admin/support" aria-label={copy("staffInbox")} title={copy("title")}>
           <MessageCircle aria-hidden />
-          <span className={variant === "floating" ? "hidden sm:inline" : undefined}>
+          <span className={variant === "floating" ? "hidden" : undefined}>
             {variant === "floating" ? copy("title") : copy("staffInbox")}
           </span>
         </Link>
@@ -77,7 +76,7 @@ export function SupportChatEntry({ variant = "floating" }: { variant?: "floating
         size="lg"
         className={
           variant === "floating"
-            ? "support-compact size-12 rounded-full p-0 shadow-lg sm:h-12 sm:w-auto sm:px-5"
+            ? "support-compact size-12 rounded-full p-0 shadow-lg"
             : "min-h-12 shrink-0"
         }
       >
@@ -88,7 +87,7 @@ export function SupportChatEntry({ variant = "floating" }: { variant?: "floating
           title={copy("title")}
         >
           <MessageCircle aria-hidden />
-          <span className={variant === "floating" ? "hidden sm:inline" : undefined}>
+          <span className={variant === "floating" ? "hidden" : undefined}>
             {variant === "floating" ? copy("title") : copy("signInToChat")}
           </span>
         </Link>

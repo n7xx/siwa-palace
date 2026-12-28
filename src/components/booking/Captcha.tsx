@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getCaptchaConfig } from "@/lib/backend/captcha.functions";
 import { independentApiEnabled } from "@/lib/api/config";
 import { useReservationCopy } from "@/lib/booking/reservation-copy";
+import { useI18n } from "@/lib/i18n";
 
 declare global {
   interface Window {
@@ -60,6 +61,7 @@ export function Captcha({
   resetKey?: number;
 }) {
   const rc = useReservationCopy();
+  const { lang } = useI18n();
   const labelId = useId();
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const ref = useRef<HTMLDivElement>(null);
@@ -79,6 +81,7 @@ export function Captcha({
           sitekey: siteKey,
           action,
           theme: "auto",
+          language: lang === "ar" ? "ar" : lang,
           size: window.innerWidth < 340 ? "compact" : "flexible",
           callback: (t: string) => {
             setState("ready");
@@ -113,7 +116,7 @@ export function Captcha({
       if (id && window.turnstile) window.turnstile.remove(id);
       ref.current?.replaceChildren();
     };
-  }, [siteKey, action, resetKey]);
+  }, [siteKey, action, resetKey, lang]);
   return (
     <div
       role="group"

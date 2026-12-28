@@ -4,9 +4,12 @@ import { Bell } from "lucide-react";
 import { useGuestAuth } from "@/lib/auth-context";
 import { apiMyReservations } from "@/lib/api/contracts";
 import { apiMySupportUnreadCount } from "@/lib/api/support-chat";
+import { useI18n } from "@/lib/i18n";
 
 export function GuestNotificationBell() {
   const { user } = useGuestAuth();
+  const { lang } = useI18n();
+  const label = lang === "ar" ? "الإشعارات" : "Notifications";
   const [count, setCount] = useState(0);
   useEffect(() => {
     if (!user) return;
@@ -34,8 +37,8 @@ export function GuestNotificationBell() {
   return (
     <Link
       to="/account"
-      aria-label={count ? `${count} new notifications` : "Notifications"}
-      title="Notifications"
+      aria-label={count ? `${label}: ${count}` : label}
+      title={label}
       className="relative grid size-11 place-items-center rounded-full border border-current/20 bg-current/5"
     >
       <Bell aria-hidden className="size-5" />

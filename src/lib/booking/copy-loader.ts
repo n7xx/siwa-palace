@@ -4,6 +4,11 @@ import {
   calendarCopy as enCalendar,
   currencyCopy as enCurrency,
 } from "./copy-dicts/en";
+import {
+  dict as arDict,
+  calendarCopy as arCalendar,
+  currencyCopy as arCurrency,
+} from "./copy-dicts/ar";
 
 export type BookingCopyData = {
   dict: Record<string, string>;
@@ -23,6 +28,7 @@ export const englishBookingDict = enDict;
 
 const DATA: Partial<Record<Lang, BookingCopyData>> = {
   en: { dict: enDict, calendarCopy: enCalendar, currencyCopy: enCurrency },
+  ar: { dict: arDict, calendarCopy: arCalendar, currencyCopy: arCurrency },
 };
 
 const LOADERS: Record<Exclude<Lang, "en">, () => Promise<BookingCopyData>> = {

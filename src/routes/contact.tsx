@@ -9,7 +9,6 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageShell, PageIntro, SOCIAL } from "@/components/SiteChrome";
 import { useCopy } from "@/lib/site-copy";
 import { ContactForm } from "@/components/ContactForm";
-import { HotelFactsSection } from "@/components/HotelFactsSection";
 import { SupportChatEntry } from "@/components/SupportChatEntry";
 import { Button } from "@/components/ui/button";
 import { MapPin, Globe, ArrowUpRight, Mail, Instagram, Facebook, Phone } from "lucide-react";
@@ -85,7 +84,7 @@ function ContactPage() {
         }
       />
       <SupportChatEntry variant="contact" />
-      <section className="mx-auto grid max-w-7xl gap-12 px-5 py-16 lg:grid-cols-12 lg:gap-16 lg:px-8 lg:py-20">
+      <section className="mx-auto grid max-w-7xl gap-12 px-5 py-16 lg:grid-cols-12 lg:gap-16 lg:px-8 lg:py-16">
         <aside className="min-w-0 space-y-8 lg:col-span-4">
           <div>
             <MapPin className="text-copper" aria-hidden />
@@ -93,15 +92,24 @@ function ContactPage() {
             <p className="mt-3 leading-relaxed text-muted-foreground">
               Siwa Palace
               <br />
-              {ownerAddressOrNull(ct.address) ?? c("contact.locationBody")}
+              {ownerAddressOrNull(ct.address) ??
+                (lang === "ar"
+                  ? "شارع الشحايم، واحة سيوة، مطروح 51714"
+                  : "El-Shahayem Street, Siwa Oasis, Matrouh 51714")}
             </p>
-            {ct.mapUrl && !ct.mapUrl.includes("29.181864308132,25.502430156557") && (
-              <Button asChild variant="link" className="mt-3 px-0">
-                <a href={ct.mapUrl} target="_blank" rel="noreferrer">
-                  {c("contact.map")} <ArrowUpRight aria-hidden />
-                </a>
-              </Button>
-            )}
+            <Button asChild variant="link" className="mt-3 min-h-11 px-0">
+              <a
+                href={
+                  ct.mapUrl && !ct.mapUrl.includes("29.181864308132,25.502430156557")
+                    ? ct.mapUrl
+                    : "https://www.google.com/maps/search/?api=1&query=Siwa+Palace+Eco-Lodge&query_place_id=ChIJT5-LFFOvehQRFcbLvtw2lMY"
+                }
+                target="_blank"
+                rel="noreferrer"
+              >
+                {c("contact.map")} <ArrowUpRight aria-hidden className="rtl:-scale-x-100" />
+              </a>
+            </Button>
           </div>
           <div className="border-t border-border pt-7">
             <Globe className="text-copper" aria-hidden />
@@ -119,7 +127,7 @@ function ContactPage() {
                         {i === 0 ? <Instagram aria-hidden /> : <Facebook aria-hidden />}
                         {ui(s.label)}
                       </span>
-                      <ArrowUpRight aria-hidden />
+                      <ArrowUpRight aria-hidden className="rtl:-scale-x-100" />
                     </a>
                   </Button>
                 </li>
@@ -165,7 +173,6 @@ function ContactPage() {
           <ContactForm />
         </div>
       </section>
-      <HotelFactsSection />
     </PageShell>
   );
 }

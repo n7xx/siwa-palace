@@ -6,6 +6,7 @@ import { useI18n } from "@/lib/i18n";
 import { useCopy } from "@/lib/site-copy";
 import { useBc } from "@/lib/booking/copy";
 import { DiscountBadge } from "./DiscountBadge";
+import { useBooking } from "@/lib/booking/db";
 
 /**
  * The one price/deposit block for every public room surface.
@@ -29,12 +30,17 @@ export function RoomPriceSummary({
   const { lang } = useI18n();
   const c = useCopy();
   const bc = useBc();
+  const { data: bookingData } = useBooking();
+  const taxPercent = bookingData.settings?.taxPercent ?? 0;
   const originalNightlyMinor =
     room.baseRateUSD > 0 ? Math.round(room.baseRateUSD * 100) : undefined;
   const headlineNightlyMinor =
     originalNightlyMinor === undefined
       ? undefined
-      : headlineNightlyRateMinor(room as unknown as RoomCategory, originalNightlyMinor);
+      : Math.round(
+          headlineNightlyRateMinor(room as unknown as RoomCategory, originalNightlyMinor) *
+            (1 + taxPercent / 100),
+        );
   const detail = variant === "detail";
   return (
     <div data-testid="room-price-summary" className={detail ? "" : "border-t border-border pt-6"}>
@@ -69,14 +75,14 @@ export function RoomPriceSummary({
               {bc("bk.results.perPersonPerNight")}
             </span>
           )}
-          {detail && (
-            <span className="mt-1 block text-xs text-muted-foreground">{c("stay.rateNote")}</span>
-          )}
+          <span className="mt-1 block text-xs text-muted-foreground">
+            {lang === "ar" ? `شامل ضريبة ${taxPercent}%` : `Including ${taxPercent}% tax`}
+          </span>
         </p>
       ) : null}
       {(room.depositPercent ?? 0) > 0 && (
         <p className="mb-5 text-sm font-medium text-copper">
-          {bc("bk.rate.roomDeposit")}: {room.depositPercent}%
+          {bc("bk.rate.roomDeposit")}: <bdi dir="ltr">{room.depositPercent}%</bdi>
         </p>
       )}
     </div>

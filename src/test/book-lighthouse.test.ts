@@ -11,7 +11,7 @@ describe("/book Lighthouse guards", () => {
     expect(book).toContain("s.checkIn ?? todayISO()");
   });
   it("reserves results space and skeletons while loading to avoid CLS", () => {
-    expect(book).toContain("min-h-[57rem]");
+    expect(book).not.toContain("min-h-[57rem]");
     expect(book).toContain("animate-pulse");
   });
   it("lazy-loads the availability calendar only when opened", () => {

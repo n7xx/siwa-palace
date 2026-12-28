@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import type { Lang } from "./types";
 import { EXTRA_LANGUAGES, isExtraLang, loadExtraLang, localize, type SiteLang } from "./locales";
 import { dict as enDict } from "./i18n-dicts/en";
+import { dict as arDict } from "./i18n-dicts/ar";
 import { loadTupleCopy } from "./tuple-copy";
 import { loadBookingCopy } from "./booking/copy-loader";
 export type { SiteLang } from "./locales";
@@ -26,7 +27,7 @@ export const en: Dict = enDict;
  * instead of every visitor downloading all seven. A language only becomes
  * active after its catalog has loaded, so pages never mix languages.
  */
-const DICTS: Partial<Record<Lang, Dict>> = { en };
+const DICTS: Partial<Record<Lang, Dict>> = { en, ar: arDict };
 const BASE_LOADERS: Record<Exclude<Lang, "en">, () => Promise<{ dict: Dict }>> = {
   ar: () => import("./i18n-dicts/ar"),
   fr: () => import("./i18n-dicts/fr"),

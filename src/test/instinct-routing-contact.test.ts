@@ -242,7 +242,9 @@ describe("Instinct #42 contact settings source", () => {
       const dict = readFileSync(`src/lib/i18n-dicts/${lang}.ts`, "utf8");
       expect(dict).toContain('"admin.contactMissingTitle"');
       expect(dict).toContain('"admin.contactMissingBody"');
-      const tuple = readFileSync(`src/lib/tuple-copy/${lang}.ts`, "utf8");
+      const tuple =
+        readFileSync(`src/lib/tuple-copy/${lang}.ts`, "utf8") +
+        (lang === "ar" ? readFileSync("src/lib/tuple-copy/ar-public.ts", "utf8") : "");
       expect(tuple).toContain('"Opening your account"');
     }
   });

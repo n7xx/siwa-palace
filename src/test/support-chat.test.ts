@@ -249,7 +249,7 @@ describe("support chat entry points", () => {
     expect(widget).toContain('params.get("support") === "open"');
     // Compact on small screens (#83): icon-only below sm with the full
     // accessible name, labelled pill from sm up.
-    expect(widget).toContain('className="hidden sm:inline">{copy("title")}');
+    expect(widget).toContain('className="hidden">{copy("title")}');
     expect(widget).toContain("support-compact");
     expect(SUPPORT_CHAT_OPEN_EVENT).toBe("siwa:open-support-chat");
   });

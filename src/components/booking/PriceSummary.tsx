@@ -68,7 +68,7 @@ export function PriceSummary({
       <p className="mt-1 text-xs text-muted-foreground">
         {bc("bk.review.subtotal")}: <bdi className="tabular-nums">{price(p.subtotalMinor)}</bdi>
         {" · "}
-        {bc("bk.review.tax")} ({p.taxPercent}%):{" "}
+        {bc("bk.review.tax")} (<bdi dir="ltr">{p.taxPercent}%</bdi>):{" "}
         <bdi className="tabular-nums">{price(p.taxMinor)}</bdi>
         {p.feesMinor > 0 && (
           <>

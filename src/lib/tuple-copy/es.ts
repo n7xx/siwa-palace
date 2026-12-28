@@ -216,6 +216,7 @@ export const siteData = {
     "Envía tu mensaje al equipo del hotel. Queda guardado para el equipo y cualquier respuesta irá al correo indicado.",
   "contact.subject": "Asunto",
   "contact.message": "Tu mensaje",
+  "contact.optional": "opcional",
   "contact.prepare": "Enviar mensaje",
   "contact.ready": "Mensaje recibido — gracias",
   "contact.invalid": "Revisa nombre, correo, asunto y mensaje (10–2.000 caracteres).",
