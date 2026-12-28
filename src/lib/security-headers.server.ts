@@ -483,6 +483,11 @@ const LEGACY_ROOM_REDIRECTS = new Map([
   ["/rooms/listing-single", "/rooms/preference-single"],
   ["/rooms/listing-double", "/rooms/preference-double"],
   ["/rooms/listing-triple", "/rooms/preference-triple"],
+  // Stale room slugs still surfaced in Google brand results on
+  // 2026-12-28; both named the double room type, so they land on its
+  // canonical page instead of returning 404 to crawlers and guests.
+  ["/rooms/deluxe-double-room", "/rooms/preference-double"],
+  ["/rooms/preference-twin", "/rooms/preference-double"],
 ]);
 
 /**
@@ -493,7 +498,7 @@ const LEGACY_ROOM_REDIRECTS = new Map([
 export function legacyRoomRedirect(request: Request): Response | null {
   if (request.method !== "GET" && request.method !== "HEAD") return null;
   const url = new URL(request.url);
-  const targetPath = LEGACY_ROOM_REDIRECTS.get(url.pathname);
+  const targetPath = LEGACY_ROOM_REDIRECTS.get(url.pathname.replace(/\/$/, ""));
   if (!targetPath) return null;
   url.pathname = targetPath;
   return new Response(null, {

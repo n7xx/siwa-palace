@@ -67,6 +67,15 @@ describe("SEO AEO verified facts", () => {
     expect(redirect?.headers.get("location")).toBe(
       "https://siwapalace.com/rooms/preference-double?lang=ar",
     );
+    for (const stale of ["/rooms/deluxe-double-room", "/rooms/preference-twin/"]) {
+      const staleRedirect = legacyRoomRedirect(
+        new Request(`https://siwapalace.com${stale}?lang=ar`),
+      );
+      expect(staleRedirect?.status).toBe(308);
+      expect(staleRedirect?.headers.get("location")).toBe(
+        "https://siwapalace.com/rooms/preference-double?lang=ar",
+      );
+    }
     expect(isSoft404Path(new Request("https://siwapalace.com/rooms/listing-deluxe-double"))).toBe(
       true,
     );
