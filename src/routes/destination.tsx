@@ -48,20 +48,7 @@ import {
 import { PlaceholderImage } from "@/components/PlaceholderImage";
 import { photoCaptionText } from "@/lib/booking-listing-copy";
 import { useI18n } from "@/lib/i18n";
-import shaliImg from "@/assets/siwa-place-shali.webp";
-import shali768 from "@/assets/siwa-place-shali-768.webp";
-import birImg from "@/assets/siwa-place-bir-wahed.webp";
-import bir540 from "@/assets/siwa-place-bir-wahed-540.webp";
-import mawtaImg from "@/assets/siwa-place-mawta-mountain.webp";
-import mawta384 from "@/assets/siwa-place-mawta-mountain-384.webp";
-import dunesImg from "@/assets/siwa-great-sand-sea-golden-rippled.webp";
-import dunes768 from "@/assets/siwa-great-sand-sea-golden-rippled-768.webp";
-const PLACE_IMAGE_OVERRIDES: Record<string, { src: string; srcSet: string }> = {
-  shali: { src: shaliImg, srcSet: `${shali768} 768w, ${shaliImg} 1200w` },
-  bir: { src: birImg, srcSet: `${bir540} 540w, ${birImg} 675w` },
-  mawta: { src: mawtaImg, srcSet: `${mawta384} 384w, ${mawtaImg} 547w` },
-  dunes: { src: dunesImg, srcSet: `${dunes768} 768w, ${dunesImg} 1400w` },
-};
+import { PLACE_IMAGES } from "@/lib/place-images";
 
 export const Route = createFileRoute("/destination")({
   head: (ctx) => ({
@@ -131,7 +118,7 @@ function PlaceArticle({
   const source = SOURCES.find((item) => item.id === place.sources[0]);
   const { data } = useStore();
   const ownerPhoto = resolveMedia(data, `destination-${place.id}`);
-  const override = PLACE_IMAGE_OVERRIDES[place.id];
+  const override = PLACE_IMAGES[place.id as keyof typeof PLACE_IMAGES];
   const ownerUrl = override?.src || galleryDisplayUrl(ownerPhoto);
   const { lang } = useI18n();
   return (
@@ -147,8 +134,8 @@ function PlaceArticle({
               srcSet={override?.srcSet || gallerySrcSet(ownerPhoto)}
               sizes="(min-width: 768px) 50vw, 100vw"
               alt={text(`${place.id}.name`)}
-              width={1200}
-              height={900}
+              width={override?.width ?? 1200}
+              height={override?.height ?? 900}
               loading="lazy"
               decoding="async"
               className="aspect-[4/3] w-full object-cover"
@@ -159,9 +146,11 @@ function PlaceArticle({
         </div>
         {ownerUrl && (
           <figcaption className="mt-2 text-xs text-muted-foreground">
-            {ownerPhoto
-              ? photoCaptionText(ownerPhoto.caption, lang, text(`${place.id}.name`))
-              : text(`${place.id}.name`)}
+            {override
+              ? text(`${place.id}.name`)
+              : ownerPhoto
+                ? photoCaptionText(ownerPhoto.caption, lang, text(`${place.id}.name`))
+                : text(`${place.id}.name`)}
           </figcaption>
         )}
       </figure>
@@ -346,7 +335,7 @@ function DestinationPage() {
   const { data } = useStore();
   const ownerHero = resolveMedia(data, "destination-shali");
   const { lang } = useI18n();
-  const ownerHeroUrl = shaliImg;
+  const ownerHeroUrl = PLACE_IMAGES.shali.src;
   const { ready, failed, fallback, text } = useDestinationCopy();
   if (failed)
     throw new Error("The Siwa destination guide could not be loaded. Please reload the page.");
@@ -361,7 +350,7 @@ function DestinationPage() {
           ownerHeroUrl
             ? {
                 src: ownerHeroUrl,
-                srcSet: `${shali768} 768w, ${shaliImg} 1200w`,
+                srcSet: PLACE_IMAGES.shali.srcSet,
                 alt: c("img.shali"),
               }
             : undefined

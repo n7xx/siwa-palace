@@ -289,7 +289,8 @@ describe("LCP image loading", () => {
     // image instead of the existing 768w variant.
     const guide = sourceFile("lib/destination/guide.ts");
     expect(guide).not.toContain(".webp");
-    expect(sourceFile("routes/destination.tsx")).toContain("siwa-place-shali");
+    expect(sourceFile("routes/destination.tsx")).toContain("PLACE_IMAGES.shali.srcSet");
+    expect(sourceFile("lib/place-images.ts")).toContain("siwa-place-shali");
     for (const route of ["about.tsx", "rooms.index.tsx", "contact.tsx", "gallery.tsx"]) {
       expect(sourceFile(`routes/${route}`), route).toContain("srcSet:");
     }
