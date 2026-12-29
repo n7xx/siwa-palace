@@ -419,6 +419,23 @@ export const contactMessages = pgTable("contact_messages", {
   updatedAt: ts("updated_at"),
 });
 
+// Staff replies to a contact message (0054): the durable thread record
+// behind the admin messages conversation history. The same text also
+// goes to the guest account chat and the no-reply email outbox.
+export const contactMessageReplies = pgTable("contact_message_replies", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  contactMessageId: uuid("contact_message_id")
+    .notNull()
+    .references(() => contactMessages.id, { onDelete: "cascade" }),
+  senderUserId: text("sender_user_id").references(() => user.id, { onDelete: "set null" }),
+  senderName: text("sender_name").notNull().default(""),
+  body: text("body").notNull(),
+  accountLinked: boolean("account_linked").notNull().default(false),
+  emailOutboxId: uuid("email_outbox_id"),
+  clientRequestId: uuid("client_request_id"),
+  createdAt: ts("created_at"),
+});
+
 // Private storage metadata (0003/0005): binaries live on a private volume,
 // downloads only via short-lived signed URLs. No public bucket semantics.
 export const storageObjects = pgTable("storage_objects", {

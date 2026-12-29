@@ -862,6 +862,27 @@ export function registerSupportChatRoutes(app: FastifyInstance, ctx: RouteContex
           }),
         ],
       );
+      // Durable thread record so the dashboard shows the exact reply in
+      // the conversation history, not only a "replied" badge. Same
+      // transaction as the chat message and the email queue row.
+      await client.query(
+        `INSERT INTO contact_message_replies
+           (contact_message_id, sender_user_id, sender_name, body,
+            account_linked, email_outbox_id, client_request_id)
+         VALUES ($1, $2,
+                 COALESCE((SELECT name FROM "user" WHERE id = $2), ''),
+                 $3, $4, $5, $6)
+         ON CONFLICT (client_request_id) WHERE client_request_id IS NOT NULL
+         DO NOTHING`,
+        [
+          id,
+          identity.userId,
+          parsed.data.body,
+          customerUserId !== null,
+          email.rows[0]?.id ?? null,
+          parsed.data.clientRequestId,
+        ],
+      );
       await client.query(
         `UPDATE contact_messages SET status = 'read', updated_at = now() WHERE id = $1`,
         [id],

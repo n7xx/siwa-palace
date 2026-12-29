@@ -7,6 +7,8 @@ import {
   Archive,
   ArchiveRestore,
   Inbox,
+  Mail,
+  MessageSquare,
   Phone,
   RotateCcw,
   Search,
@@ -96,7 +98,7 @@ function MessagesPage() {
       (m) =>
         (!filter || m.status === filter) &&
         (!needle ||
-          [m.name, m.email, m.phone, m.subject, m.message]
+          [m.name, m.email, m.phone, m.subject, m.message, ...m.replies.map((r) => r.body)]
             .join(" ")
             .toLocaleLowerCase(lang)
             .includes(needle)),
@@ -500,6 +502,7 @@ function MessagesPage() {
                     </span>
                   )}
                 </div>
+                <ConversationHistory message={selected} lang={lang} />
                 {canWrite && (
                   <ContactReplyBox
                     key={selected.id}
@@ -536,6 +539,89 @@ function MessagesPage() {
       )}
       <Toast message={msg} />
     </div>
+  );
+}
+
+/**
+ * Full thread under the original message: the guest message first, then
+ * every staff reply in chronological order with its exact text, sender,
+ * date and time, and the channels it went through (account chat and
+ * no-reply email). This is what "تم الرد" alone never showed.
+ */
+function ConversationHistory({ message, lang }: { message: ApiContactMessage; lang: SiteLang }) {
+  const ar = lang === "ar";
+  if (message.replies.length === 0) return null;
+  const emailBadge = (status: string) => {
+    if (status === "sent") return ar ? "إيميل اتبعت" : "Email sent";
+    if (status === "failed") return ar ? "الإيميل فشل" : "Email failed";
+    if (status === "skipped") return ar ? "الإيميل اتخطى" : "Email skipped";
+    return ar ? "إيميل في الطريق" : "Email queued";
+  };
+  return (
+    <section
+      aria-label={ar ? "سجل المحادثة" : "Conversation history"}
+      className="mt-3 rounded-2xl border border-border bg-background/45 p-3 sm:p-4"
+    >
+      <h3 className="flex items-center gap-2 text-sm font-extrabold">
+        <MessageSquare aria-hidden size={16} className="text-copper" />
+        {ar ? "سجل المحادثة" : "Conversation history"}
+        <span className="text-xs font-bold tabular-nums text-muted-foreground">
+          {formatNumber(lang, message.replies.length + 1)}
+        </span>
+      </h3>
+      <ol className="mt-3 space-y-3">
+        <li className="flex justify-start">
+          <div className="max-w-[92%] rounded-2xl rounded-ss-md border border-border bg-card px-3.5 py-3 sm:max-w-[85%]">
+            <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <span dir="auto" className="text-[13px] font-extrabold">
+                {message.name || message.email}
+              </span>
+              <time className="text-[11px] font-semibold tabular-nums text-muted-foreground">
+                {formatDateTime(lang, message.created_at)}
+              </time>
+            </p>
+            <p
+              dir="auto"
+              className="mt-1.5 whitespace-pre-wrap break-words text-[15px] leading-7 text-foreground/90"
+            >
+              {message.message}
+            </p>
+          </div>
+        </li>
+        {message.replies.map((reply) => (
+          <li key={reply.id || reply.created_at} className="flex justify-end">
+            <div className="max-w-[92%] rounded-2xl rounded-se-md border border-copper/40 bg-copper/10 px-3.5 py-3 sm:max-w-[85%]">
+              <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                <span dir="auto" className="text-[13px] font-extrabold">
+                  {reply.sender_name || (ar ? "فريق سيوه بالاس" : "Siwa Palace team")}
+                </span>
+                <time className="text-[11px] font-semibold tabular-nums text-muted-foreground">
+                  {formatDateTime(lang, reply.created_at)}
+                </time>
+              </p>
+              <p
+                dir="auto"
+                className="mt-1.5 whitespace-pre-wrap break-words text-[15px] leading-7 text-foreground/95"
+              >
+                {reply.body}
+              </p>
+              <p className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-extrabold">
+                {reply.account_linked && (
+                  <span className="inline-flex min-h-6 items-center gap-1 rounded-full border border-emerald-600/40 bg-emerald-500/10 px-2">
+                    <MessageSquare aria-hidden size={12} />
+                    {ar ? "شات الحساب" : "Account chat"}
+                  </span>
+                )}
+                <span className="inline-flex min-h-6 items-center gap-1 rounded-full border border-border bg-card px-2">
+                  <Mail aria-hidden size={12} />
+                  {emailBadge(reply.email_status)}
+                </span>
+              </p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 

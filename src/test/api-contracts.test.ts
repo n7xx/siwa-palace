@@ -358,6 +358,51 @@ describe("admin contracts", () => {
       }),
     );
     await expect(apiListContactMessages()).resolves.toHaveLength(1);
+    mockFetch(() =>
+      Response.json({
+        messages: [
+          {
+            id: "m1",
+            name: "Guest",
+            email: "g@example.com",
+            phone: "",
+            subject: "Stay",
+            message: "Hello there, a question.",
+            status: "read",
+            created_at: "2026-12-16T00:00:00Z",
+            account_linked: true,
+            booking_reference: "SP-9Y7NZW",
+            reply_count: 1,
+            last_reply_at: "2026-12-29T18:23:00Z",
+            replies: [
+              {
+                id: "r1",
+                body: "Dear guest, here is the exact reply text.",
+                sender_name: "Nashaat",
+                account_linked: true,
+                email_status: "sent",
+                email_sent_at: "2026-12-29T18:23:05Z",
+                created_at: "2026-12-29T18:23:00Z",
+              },
+              { id: "r2", body: "" },
+              "bogus",
+            ],
+          },
+        ],
+      }),
+    );
+    const [withReplies] = await apiListContactMessages();
+    expect(withReplies?.replies).toEqual([
+      {
+        id: "r1",
+        body: "Dear guest, here is the exact reply text.",
+        sender_name: "Nashaat",
+        account_linked: true,
+        email_status: "sent",
+        email_sent_at: "2026-12-29T18:23:05Z",
+        created_at: "2026-12-29T18:23:00Z",
+      },
+    ]);
     mockFetch(() => Response.json({ messages: [{ id: "m1", status: "bogus" }] }));
     await expect(apiListContactMessages()).rejects.toBeInstanceOf(ApiError);
   });

@@ -797,6 +797,16 @@ export async function apiQuoteStay(stay: ApiStayInput): Promise<ApiQuote> {
 
 // ---------- Admin / staff ----------
 
+export interface ApiContactMessageReply {
+  id: string;
+  body: string;
+  sender_name: string;
+  account_linked: boolean;
+  email_status: string;
+  email_sent_at: string;
+  created_at: string;
+}
+
 export interface ApiContactMessage {
   id: string;
   name: string;
@@ -810,6 +820,7 @@ export interface ApiContactMessage {
   booking_reference: string;
   reply_count: number;
   last_reply_at: string;
+  replies: ApiContactMessageReply[];
 }
 
 /** Offset page request for staff queues; backend caps limit at 100. */
@@ -910,6 +921,24 @@ export async function apiListContactMessagesPage(
       booking_reference: optionalString(row, "booking_reference"),
       reply_count: typeof row["reply_count"] === "number" ? row["reply_count"] : 0,
       last_reply_at: optionalString(row, "last_reply_at"),
+      replies: Array.isArray(row["replies"])
+        ? row["replies"].flatMap((reply) => {
+            if (!isRecord(reply)) return [];
+            const body = optionalString(reply, "body");
+            if (!body) return [];
+            return [
+              {
+                id: optionalString(reply, "id"),
+                body,
+                sender_name: optionalString(reply, "sender_name"),
+                account_linked: reply["account_linked"] === true,
+                email_status: optionalString(reply, "email_status"),
+                email_sent_at: optionalString(reply, "email_sent_at"),
+                created_at: optionalString(reply, "created_at"),
+              },
+            ];
+          })
+        : [],
     };
   });
   return parsePage(value, items);
