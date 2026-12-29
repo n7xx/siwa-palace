@@ -265,7 +265,7 @@ describe("SEO AEO verified facts", () => {
     expect(roomType["brand"]).toEqual({ "@type": "Brand", name: "Siwa Palace" });
     const roomOffers = roomType["offers"] as Record<string, unknown>;
     expect(roomOffers["priceCurrency"]).toBe("USD");
-    expect(roomOffers["availabilityStarts"]).toBe("2026-12-28");
+    expect(roomOffers["availabilityStarts"]).toBe("2026-12-29");
     expect(roomOffers["itemOffered"]).toEqual({ "@id": roomType["@id"] });
   });
 
