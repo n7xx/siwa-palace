@@ -247,7 +247,7 @@ describe("SEO AEO verified facts", () => {
       expect(entry.item["brand"]).toEqual({ "@type": "Brand", name: "Siwa Palace" });
       const offers = entry.item["offers"] as Record<string, unknown>;
       expect(offers["priceCurrency"]).toBe("USD");
-      expect(offers["availabilityStarts"]).toBe("2026-12-28");
+      expect(offers["availabilityStarts"]).toBe("2026-12-29");
       // itemOffered must stay a bare @id reference: a second full
       // Product copy with the same @id made Google report a critical
       // Duplicate field 'brand' in Merchant listings.

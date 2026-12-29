@@ -105,7 +105,7 @@ export function factsText(lang: string): {
         "الحجز المباشر من الموقع الرسمي: اختر الغرفة والتواريخ، وادفع عربونا 25% أو المبلغ كاملا حسب اختيارك، والمتبقي يستحق في الفندق عند اختيار العربون. الحجز يتأكد بعد سداد العربون المطلوب كاملا.",
       directWhy:
         "ليه تحجز من الموقع الرسمي؟ لأنك بتشوف أنواع الغرف والأسعار شاملة الضريبة من مصدر الفندق نفسه، وتقدر تختار عربون 25% والمتبقي في الفندق أو الدفع الكامل، وطلبك بيروح مباشرة لإدارة سيوة بالاس. الحجز ما يتأكدش إلا لما حالته تبقى مؤكدة بعد سداد العربون المطلوب.",
-      rating: `تقييم الفندق على Google هو ${HOTEL_FACTS.googleRating} من 5 بناء على ${HOTEL_FACTS.googleReviewCount} مراجعة، آخر فحص في 28 ديسمبر 2026.`,
+      rating: `تقييم الفندق على Google هو ${HOTEL_FACTS.googleRating} من 5 بناء على ${HOTEL_FACTS.googleReviewCount} مراجعة، آخر فحص في 29 ديسمبر 2026.`,
     };
   }
   return {
@@ -118,7 +118,7 @@ export function factsText(lang: string): {
       "Book direct on the official website: choose a room and dates, then pay a 25% deposit or the full amount. With the deposit option, the remaining balance is due at the hotel. The booking is confirmed once the required deposit is paid in full.",
     directWhy:
       "Why book on the official website? You see the room types and tax-inclusive prices from the hotel itself, choose a 25% deposit with the balance at the hotel or pay in full, and send your request directly to Siwa Palace. A reservation is confirmed only when its status says Confirmed after the required deposit is paid.",
-    rating: `Rated ${HOTEL_FACTS.googleRating} out of 5 on Google from ${HOTEL_FACTS.googleReviewCount} reviews, last checked 28 December 2026.`,
+    rating: `Rated ${HOTEL_FACTS.googleRating} out of 5 on Google from ${HOTEL_FACTS.googleReviewCount} reviews, last checked 29 December 2026.`,
   };
 }
 
