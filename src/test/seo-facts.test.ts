@@ -116,7 +116,7 @@ describe("SEO AEO verified facts", () => {
     expect(sitemap).toContain("<loc>https://siwapalace.com/rooms/preference-double</loc>");
     expect(sitemap).toContain("<loc>https://siwapalace.com/rooms/preference-double?lang=ar</loc>");
     expect(sitemap).toContain("<loc>https://siwapalace.com/?lang=ar</loc>");
-    expect(sitemap).toContain("<lastmod>2026-12-28</lastmod>");
+    expect(sitemap).toContain("<lastmod>2026-12-29</lastmod>");
     expect(sitemap).toContain("<image:title>Double room at Siwa Palace, Siwa Oasis</image:title>");
     expect(sitemap).toContain("<image:title>Siwa Palace rooms in Siwa Oasis, Egypt</image:title>");
   });
@@ -247,7 +247,7 @@ describe("SEO AEO verified facts", () => {
       expect(entry.item["brand"]).toEqual({ "@type": "Brand", name: "Siwa Palace" });
       const offers = entry.item["offers"] as Record<string, unknown>;
       expect(offers["priceCurrency"]).toBe("USD");
-      expect(offers["availabilityStarts"]).toBe("2026-12-28");
+      expect(offers["availabilityStarts"]).toBe("2026-12-29");
       // itemOffered must stay a bare @id reference: a second full
       // Product copy with the same @id made Google report a critical
       // Duplicate field 'brand' in Merchant listings.
@@ -265,7 +265,7 @@ describe("SEO AEO verified facts", () => {
     expect(roomType["brand"]).toEqual({ "@type": "Brand", name: "Siwa Palace" });
     const roomOffers = roomType["offers"] as Record<string, unknown>;
     expect(roomOffers["priceCurrency"]).toBe("USD");
-    expect(roomOffers["availabilityStarts"]).toBe("2026-12-28");
+    expect(roomOffers["availabilityStarts"]).toBe("2026-12-29");
     expect(roomOffers["itemOffered"]).toEqual({ "@id": roomType["@id"] });
   });
 
