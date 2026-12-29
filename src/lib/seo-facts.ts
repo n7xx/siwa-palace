@@ -3,7 +3,7 @@
  *
  * Owner-confirmed on 2026-12-21: 15 rooms (5 Single, 5 Double,
  * 5 Triple), priced per room per night in USD plus 14% tax.
- * Google rating 4.9 from 236 reviews, last checked 2026-12-28.
+ * Google rating 4.9 from 237 reviews, last checked 2026-12-29.
  * Official phone settled 2026-12-28: +20 10 15899245 appears on the
  * hotel Instagram (siwa_palace), Google Travel, Wanderlog and Nubia
  * Tours with the same address. The other numbers on record have no
@@ -32,8 +32,8 @@ export const HOTEL_FACTS = {
   taxPercent: 14,
   depositPercent: 25,
   googleRating: 4.9,
-  googleReviewCount: 236,
-  googleRatingCheckedAt: "2026-12-28",
+  googleReviewCount: 237,
+  googleRatingCheckedAt: "2026-12-29",
 } as const;
 
 export interface RoomTypeFact {
@@ -123,7 +123,7 @@ export function factsText(lang: string): {
 }
 
 /** Last date the published facts or public pages materially changed. */
-export const PUBLIC_CONTENT_LASTMOD = "2026-12-28";
+export const PUBLIC_CONTENT_LASTMOD = "2026-12-29";
 
 /**
  * Original FAQ copy covering the questions guests ask on listing

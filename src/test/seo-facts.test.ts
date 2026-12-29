@@ -116,7 +116,7 @@ describe("SEO AEO verified facts", () => {
     expect(sitemap).toContain("<loc>https://siwapalace.com/rooms/preference-double</loc>");
     expect(sitemap).toContain("<loc>https://siwapalace.com/rooms/preference-double?lang=ar</loc>");
     expect(sitemap).toContain("<loc>https://siwapalace.com/?lang=ar</loc>");
-    expect(sitemap).toContain("<lastmod>2026-12-28</lastmod>");
+    expect(sitemap).toContain("<lastmod>2026-12-29</lastmod>");
     expect(sitemap).toContain("<image:title>Double room at Siwa Palace, Siwa Oasis</image:title>");
     expect(sitemap).toContain("<image:title>Siwa Palace rooms in Siwa Oasis, Egypt</image:title>");
   });
