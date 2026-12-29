@@ -173,6 +173,12 @@ describe("SEO AEO verified facts", () => {
       "Siwa Palace Lodge",
     );
     expect(ar.meta.find((entry) => entry.name === "description")?.content).toContain("سيوه بالاس");
+    // Bing Webmaster live URL test flagged the English home title and
+    // meta description as too long on 2026-12-29 (74 and 186 chars).
+    expect(en.meta.find((entry) => entry.title)?.title?.length).toBeLessThanOrEqual(70);
+    expect(
+      en.meta.find((entry) => entry.name === "description")?.content?.length,
+    ).toBeLessThanOrEqual(160);
   });
 
   it("publishes Arabic SSR metadata beyond the home and rooms pages", () => {
