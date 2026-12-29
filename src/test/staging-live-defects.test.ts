@@ -43,7 +43,7 @@ describe("live Staging defect regressions", () => {
     const messages = read("src/routes/_authenticated/admin.messages.tsx");
     expect(messages).toContain('o("messageSubject")');
     expect(messages).toContain('<bdi dir="auto">{m.subject}</bdi>');
-    expect(messages).toContain('lang === "ar" ? "رد: "');
+    expect(messages).toContain("apiReplyContactMessage");
     for (const path of ["src/routes/book.index.tsx", "src/routes/book.room.$categoryId.tsx"]) {
       const page = read(path);
       expect(page).toContain("formatNumber(lang, available)");

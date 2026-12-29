@@ -25,5 +25,5 @@ test("contact reply endpoint links account chat, booking and email in one route"
   assert.match(route, /email_verified = true/);
   assert.match(route, /insertMessage\(/);
   assert.match(route, /contact_message_reply/);
-  assert.match(route, /emitEvent\(client, "customer", "support_chat"/);
+  assert.match(route, /emitEvent\(\s*client,\s*"customer",\s*"support_chat"/);
 });
