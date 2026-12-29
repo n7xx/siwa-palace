@@ -158,10 +158,11 @@ before(async () => {
     "0051_reservation_calendar_color.sql",
     "0052_calendar_color_labels.sql",
     "0053_booking_support_messages.sql",
+    "0054_contact_message_replies.sql",
   ]);
   const second = await runMigrations(built.pool);
   assert.deepEqual(second.applied, []);
-  assert.equal(second.alreadyApplied.length, 53);
+  assert.equal(second.alreadyApplied.length, 54);
   noCaptcha = buildApp(config, { pool: built.pool, mailer: async () => undefined });
 });
 
