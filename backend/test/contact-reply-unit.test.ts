@@ -27,3 +27,25 @@ test("contact reply endpoint links account chat, booking and email in one route"
   assert.match(route, /contact_message_reply/);
   assert.match(route, /emitEvent\(\s*client,\s*"customer",\s*"support_chat"/);
 });
+
+test("contact reply history is durable, backfilled and listed in order", () => {
+  const migration = readFileSync(
+    new URL("../migrations/0054_contact_message_replies.sql", import.meta.url),
+    "utf8",
+  );
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS contact_message_replies/);
+  // Replies sent before the table existed are recovered from the email
+  // outbox payload with the sender from the audit event.
+  assert.match(migration, /INSERT INTO contact_message_replies/);
+  assert.match(migration, /e\.payload->>'reply_body'/);
+  assert.match(migration, /contact_message\.replied/);
+
+  const route = readFileSync(new URL("../src/routes/support-chat.ts", import.meta.url), "utf8");
+  assert.match(route, /INSERT INTO contact_message_replies/);
+
+  const admin = readFileSync(new URL("../src/routes/admin.ts", import.meta.url), "utf8");
+  assert.match(admin, /FROM contact_message_replies r/);
+  assert.match(admin, /ORDER BY r\.created_at ASC, r\.id ASC/);
+  assert.match(admin, /'sender_name', r\.sender_name/);
+  assert.match(admin, /'email_status', e\.status/);
+});

@@ -2093,12 +2093,24 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
                                    ARRAY[]::text[]))
                     AND lower(r.guest_email) = lower(cm.email)
                   LIMIT 1) AS booking_reference,
-                (SELECT count(*)::int FROM email_outbox e
-                  WHERE e.kind = 'contact_message_reply'
-                    AND e.payload->>'contact_message_id' = cm.id::text) AS reply_count,
-                (SELECT max(e.created_at) FROM email_outbox e
-                  WHERE e.kind = 'contact_message_reply'
-                    AND e.payload->>'contact_message_id' = cm.id::text) AS last_reply_at
+                (SELECT count(*)::int FROM contact_message_replies r
+                  WHERE r.contact_message_id = cm.id) AS reply_count,
+                (SELECT max(r.created_at) FROM contact_message_replies r
+                  WHERE r.contact_message_id = cm.id) AS last_reply_at,
+                COALESCE((SELECT json_agg(
+                            json_build_object(
+                              'id', r.id,
+                              'body', r.body,
+                              'sender_name', r.sender_name,
+                              'account_linked', r.account_linked,
+                              'email_status', e.status,
+                              'email_sent_at', e.sent_at,
+                              'created_at', r.created_at
+                            ) ORDER BY r.created_at ASC, r.id ASC)
+                          FROM contact_message_replies r
+                          LEFT JOIN email_outbox e ON e.id = r.email_outbox_id
+                          WHERE r.contact_message_id = cm.id),
+                         '[]'::json) AS replies
            FROM contact_messages cm ${where}
           ORDER BY cm.created_at DESC, cm.id DESC
           LIMIT $${filterParams.length + 1} OFFSET $${filterParams.length + 2}`,

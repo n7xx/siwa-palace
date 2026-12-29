@@ -19,4 +19,14 @@ describe("messages inbox workspace", () => {
     expect(messages).toContain('setStatus(selected.id, "read")');
     expect(messages).toContain("setConfirmDelete(selected.id)");
   });
+  it("shows the full conversation history, not only a replied badge", () => {
+    expect(messages).toContain("ConversationHistory");
+    expect(messages).toContain("سجل المحادثة");
+    expect(messages).toContain("message.replies.map");
+    expect(messages).toContain("reply.body");
+    expect(messages).toContain("reply.sender_name");
+    expect(messages).toContain("شات الحساب");
+    expect(messages).toContain("إيميل اتبعت");
+    expect(messages).toContain("whitespace-pre-wrap break-words");
+  });
 });
