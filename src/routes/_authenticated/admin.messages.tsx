@@ -7,10 +7,12 @@ import {
   Archive,
   ArchiveRestore,
   Inbox,
-  Mail,
   Phone,
   RotateCcw,
   Search,
+  Send,
+  UserCheck,
+  UserX,
   Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -24,11 +26,14 @@ import {
 } from "@/components/admin/AdminUI";
 import { useOpsCopy } from "@/lib/ops-copy";
 import { useI18n } from "@/lib/i18n";
+import type { SiteLang } from "@/lib/locales";
 import { formatDateTime, formatNumber } from "@/lib/locales";
 import {
   apiDeleteContactMessage,
   apiListAllContactMessages,
+  apiReplyContactMessage,
   apiSetContactMessageStatus,
+  type ApiContactMessage,
 } from "@/lib/api/contracts";
 import { showSaveErrorToast } from "@/lib/save-errors";
 import { useStaffRole } from "@/lib/backend/roles";
@@ -442,14 +447,6 @@ function MessagesPage() {
                           {selected.phone ? ` · ${selected.phone}` : ""}
                         </p>
                       </div>
-                      <Button asChild className="min-h-10 rounded-full px-4 text-xs font-extrabold">
-                        <a
-                          href={`mailto:${encodeURIComponent(selected.email)}?subject=${encodeURIComponent((lang === "ar" ? "رد: " : "Re: ") + selected.subject)}`}
-                        >
-                          <Mail />
-                          {o("reply")}
-                        </a>
-                      </Button>
                       {selected.phone && (
                         <Button
                           asChild
@@ -471,6 +468,59 @@ function MessagesPage() {
                     {selected.message}
                   </p>
                 </div>
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-bold">
+                  <span className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-border bg-secondary/60 px-3">
+                    {selected.account_linked ? (
+                      <UserCheck aria-hidden size={15} />
+                    ) : (
+                      <UserX aria-hidden size={15} />
+                    )}
+                    {selected.account_linked
+                      ? lang === "ar"
+                        ? "عنده حساب، الرد هيظهر في شات حسابه ويتبعتله إيميل"
+                        : "Has an account, reply appears in their account chat and by email"
+                      : lang === "ar"
+                        ? "مفيش حساب بالإيميل ده، الرد هيتبعت إيميل بس"
+                        : "No account with this email, reply goes by email only"}
+                  </span>
+                  {selected.booking_reference && (
+                    <span
+                      dir="ltr"
+                      className="inline-flex min-h-8 items-center rounded-full border border-copper/40 bg-copper/10 px-3 tabular-nums"
+                    >
+                      {selected.booking_reference}
+                    </span>
+                  )}
+                  {selected.reply_count > 0 && (
+                    <span className="inline-flex min-h-8 items-center rounded-full border border-emerald-600/40 bg-emerald-500/10 px-3">
+                      {lang === "ar" ? "تم الرد" : "Replied"}
+                      {selected.last_reply_at
+                        ? ` · ${formatDateTime(lang, selected.last_reply_at)}`
+                        : ""}
+                    </span>
+                  )}
+                </div>
+                {canWrite && (
+                  <ContactReplyBox
+                    key={selected.id}
+                    message={selected}
+                    lang={lang}
+                    onSent={async (result) => {
+                      show(
+                        result.accountLinked
+                          ? lang === "ar"
+                            ? "اتبعت الرد في شات حسابه وعلى الإيميل"
+                            : "Reply sent to their account chat and email"
+                          : lang === "ar"
+                            ? "اتبعت الرد على الإيميل"
+                            : "Reply sent by email",
+                      );
+                      await qc.invalidateQueries({ queryKey: ["contact-messages"] });
+                      await qc.invalidateQueries({ queryKey: ["contact-messages-new-count"] });
+                      await qc.invalidateQueries({ queryKey: ["support-chat", "admin"] });
+                    }}
+                  />
+                )}
               </div>
             )}
           </article>
@@ -485,6 +535,87 @@ function MessagesPage() {
         />
       )}
       <Toast message={msg} />
+    </div>
+  );
+}
+
+function ContactReplyBox({
+  message,
+  lang,
+  onSent,
+}: {
+  message: ApiContactMessage;
+  lang: SiteLang;
+  onSent: (result: { accountLinked: boolean }) => Promise<void>;
+}) {
+  const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
+  const requestId = useRef<string | null>(null);
+  const ar = lang === "ar";
+  const send = async () => {
+    const body = text.trim();
+    if (!body || sending) return;
+    setSending(true);
+    try {
+      requestId.current ??= crypto.randomUUID();
+      const result = await apiReplyContactMessage(message.id, body, requestId.current);
+      requestId.current = null;
+      setText("");
+      await onSent(result);
+    } catch (error) {
+      showSaveErrorToast(error, lang, { context: "message-reply", fieldPath: "body" });
+    } finally {
+      setSending(false);
+    }
+  };
+  return (
+    <div className="mt-3 rounded-2xl border border-copper/35 bg-card p-3 sm:p-4">
+      <label htmlFor={`reply-${message.id}`} className="text-sm font-extrabold">
+        {ar ? "اكتب ردك هنا" : "Write your reply"}
+      </label>
+      <p className="mt-1 text-xs font-semibold leading-5 text-muted-foreground">
+        {message.account_linked
+          ? ar
+            ? "هيوصل في شات حسابه مع إشعار، ونفس النص هيتبعت من no-reply@siwapalace.com على إيميله."
+            : "It will appear in their account chat with a notification, and the same text will be emailed from no-reply@siwapalace.com."
+          : ar
+            ? "هيتبعت من no-reply@siwapalace.com على إيميله، لأنه مفيش حساب مرتبط بالإيميل ده."
+            : "It will be emailed from no-reply@siwapalace.com, as no account is linked to this email."}
+      </p>
+      <textarea
+        id={`reply-${message.id}`}
+        dir="auto"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        maxLength={2000}
+        rows={5}
+        placeholder={ar ? "اكتب الرد..." : "Write the reply..."}
+        className="mt-3 w-full resize-y rounded-xl border border-border bg-background px-3.5 py-3 text-[15px] leading-7 outline-none transition focus:border-copper focus:ring-2 focus:ring-copper/30"
+      />
+      <div className="mt-2.5 flex flex-wrap items-center gap-3">
+        <Button
+          type="button"
+          disabled={!text.trim() || sending}
+          onClick={() => void send()}
+          className="min-h-11 rounded-full px-5 text-sm font-extrabold"
+        >
+          <Send aria-hidden size={16} className={ar ? "-scale-x-100" : undefined} />
+          {sending
+            ? ar
+              ? "بيتبعت..."
+              : "Sending..."
+            : message.account_linked
+              ? ar
+                ? "ابعت في الشات والإيميل"
+                : "Send to chat and email"
+              : ar
+                ? "ابعت بالإيميل"
+                : "Send by email"}
+        </Button>
+        <span className="text-xs font-semibold tabular-nums text-muted-foreground">
+          {formatNumber(lang, text.length)} / {formatNumber(lang, 2000)}
+        </span>
+      </div>
     </div>
   );
 }

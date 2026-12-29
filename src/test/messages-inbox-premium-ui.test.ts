@@ -12,7 +12,9 @@ describe("messages inbox workspace", () => {
   });
   it("keeps search, reply, archive, restore and delete actions", () => {
     expect(messages).toContain("setQuery");
-    expect(messages).toContain("mailto:");
+    expect(messages).toContain("apiReplyContactMessage");
+    expect(messages).toContain("account_linked");
+    expect(messages).toContain("no-reply@siwapalace.com");
     expect(messages).toContain('setStatus(selected.id, "archived")');
     expect(messages).toContain('setStatus(selected.id, "read")');
     expect(messages).toContain("setConfirmDelete(selected.id)");

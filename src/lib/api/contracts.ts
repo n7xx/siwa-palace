@@ -806,6 +806,10 @@ export interface ApiContactMessage {
   message: string;
   status: "new" | "read" | "archived";
   created_at: string;
+  account_linked: boolean;
+  booking_reference: string;
+  reply_count: number;
+  last_reply_at: string;
 }
 
 /** Offset page request for staff queues; backend caps limit at 100. */
@@ -902,6 +906,10 @@ export async function apiListContactMessagesPage(
       message: optionalString(row, "message"),
       status,
       created_at: optionalString(row, "created_at"),
+      account_linked: row["account_linked"] === true,
+      booking_reference: optionalString(row, "booking_reference"),
+      reply_count: typeof row["reply_count"] === "number" ? row["reply_count"] : 0,
+      last_reply_at: optionalString(row, "last_reply_at"),
     };
   });
   return parsePage(value, items);
@@ -935,6 +943,32 @@ export async function apiSetContactMessageStatus(
     method: "PATCH",
     json: { status },
   });
+}
+
+export interface ApiContactMessageReplyResult {
+  accountLinked: boolean;
+  bookingReference: string | null;
+  emailQueued: boolean;
+  replay: boolean;
+}
+
+export async function apiReplyContactMessage(
+  id: string,
+  body: string,
+  clientRequestId: string,
+): Promise<ApiContactMessageReplyResult> {
+  const value = await apiJson<unknown>(`/admin/contact-messages/${encodeURIComponent(id)}/reply`, {
+    method: "POST",
+    json: { body, clientRequestId },
+  });
+  if (!isRecord(value)) throw invalidResponse();
+  return {
+    accountLinked: value["accountLinked"] === true,
+    bookingReference:
+      typeof value["bookingReference"] === "string" ? value["bookingReference"] : null,
+    emailQueued: value["emailQueued"] === true,
+    replay: value["replay"] === true,
+  };
 }
 
 export async function apiDeleteContactMessage(id: string): Promise<void> {

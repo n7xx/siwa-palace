@@ -2078,18 +2078,34 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: RouteContext): vo
       return deny(reply, 400, "invalid_filter", fieldDetail("status", "invalid_type"));
     }
     const { limit, offset } = queuePagination(query);
-    const where = query.status ? "WHERE status = $1" : "";
+    const where = query.status ? "WHERE cm.status = $1" : "";
     const filterParams = query.status ? [query.status] : [];
     const [rows, counted] = await Promise.all([
       ctx.pool.query(
-        `SELECT id, name, email, phone, subject, message, status, created_at
-           FROM contact_messages ${where}
-          ORDER BY created_at DESC, id DESC
+        `SELECT cm.id, cm.name, cm.email, cm.phone, cm.subject, cm.message, cm.status, cm.created_at,
+                EXISTS (SELECT 1 FROM "user" u
+                         WHERE lower(u.email) = lower(cm.email) AND u.email_verified = true)
+                  AS account_linked,
+                (SELECT r.reference FROM reservations r
+                  WHERE r.reference = ANY(
+                          COALESCE((SELECT array_agg(DISTINCT m[1])
+                                      FROM regexp_matches(upper(cm.subject || ' ' || cm.message), 'SP-[A-Z0-9]{6,}', 'g') AS m),
+                                   ARRAY[]::text[]))
+                    AND lower(r.guest_email) = lower(cm.email)
+                  LIMIT 1) AS booking_reference,
+                (SELECT count(*)::int FROM email_outbox e
+                  WHERE e.kind = 'contact_message_reply'
+                    AND e.payload->>'contact_message_id' = cm.id::text) AS reply_count,
+                (SELECT max(e.created_at) FROM email_outbox e
+                  WHERE e.kind = 'contact_message_reply'
+                    AND e.payload->>'contact_message_id' = cm.id::text) AS last_reply_at
+           FROM contact_messages cm ${where}
+          ORDER BY cm.created_at DESC, cm.id DESC
           LIMIT $${filterParams.length + 1} OFFSET $${filterParams.length + 2}`,
         [...filterParams, limit, offset],
       ),
       ctx.pool.query<{ total: number }>(
-        `SELECT count(*)::int AS total FROM contact_messages ${where}`,
+        `SELECT count(*)::int AS total FROM contact_messages cm ${where}`,
         filterParams,
       ),
     ]);
