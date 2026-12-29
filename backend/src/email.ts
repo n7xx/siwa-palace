@@ -185,6 +185,7 @@ const SUBJECTS: Record<string, string> = {
   staff_new_message: "New contact message",
   payment_received: "Payment received",
   tab_payment_link: "Complete your reservation payment",
+  contact_message_reply: "Reply from Siwa Palace",
 };
 
 /** notification_settings flag per kind; staff alerts follow the master switch. */
@@ -417,6 +418,47 @@ export function renderOutboxEmail(
       heroSubtitle: tr("A message from the heart of the oasis."),
     });
     return { subject: `${subject} — ${senderName}`, ...rendered };
+  }
+
+  if (kind === "contact_message_reply") {
+    const messageSubject = textField(payload, "subject").slice(0, 200);
+    const replyBody = textField(payload, "reply_body").slice(0, 2000);
+    const accountLinked = payload["account_linked"] === true;
+    add("Subject", messageSubject);
+    add("Booking reference", reference);
+    const rendered = renderBrandedEmail({
+      preheader: messageSubject
+        ? `Reply to: ${messageSubject}`
+        : "A reply from the Siwa Palace team.",
+      eyebrow: "Siwa Palace reply",
+      title: messageSubject ? `Re: ${messageSubject}` : subject,
+      paragraphs: [
+        guestName ? `Dear ${guestName},` : "",
+        ...replyBody
+          .split(/\n+/)
+          .map((line) => line.trim())
+          .filter(Boolean),
+      ].filter(Boolean),
+      arabicTitle: "رد من سيوه بالاس",
+      arabicParagraph: accountLinked
+        ? "هذا الرد ظهر أيضا في شات حسابك على موقع سيوه بالاس، وتقدر ترد علينا من هناك."
+        : "هذا رد من فريق سيوه بالاس على رسالتك.",
+      details,
+      cta: accountLinked
+        ? { label: "Open your Siwa Palace account", url: `${siteUrl}/account` }
+        : { label: "Visit Siwa Palace", url: siteUrl },
+      note: accountLinked
+        ? "This reply also appears in your Siwa Palace account chat. Please reply there so the conversation stays together. This email was sent from a no-reply address."
+        : "Please use the contact form on our website if you need to reply. This email was sent from a no-reply address.",
+      senderName,
+      siteUrl,
+      locale,
+      heroSubtitle: tr("A message from the heart of the oasis."),
+    });
+    return {
+      subject: `${messageSubject ? `Re: ${messageSubject}` : subject}${reference ? ` · ${reference}` : ""} — ${senderName}`,
+      ...rendered,
+    };
   }
 
   const copy = GUEST_COPY[kind];

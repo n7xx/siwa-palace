@@ -728,6 +728,170 @@ export function registerSupportChatRoutes(app: FastifyInstance, ctx: RouteContex
     }
   });
 
+  // Reply to a contact-form message from the dashboard: when the sender
+  // email belongs to a verified account the reply lands in that account's
+  // support chat (linked to their booking when its reference is in the
+  // message and the booking is theirs), and the same text is always queued
+  // as a no-reply email. No account still gets the email reply.
+  app.post("/api/admin/contact-messages/:id/reply", async (req, reply) => {
+    const identity = await requireStaff(ctx.auth, ctx.pool, req, reply);
+    if (!identity) return;
+    const { id } = req.params as { id: string };
+    if (!isUuid(id)) return deny(reply, 404, "message_not_found");
+    const parsed = supportMessageSchema
+      .extend({ clientRequestId: z.string().uuid() })
+      .strict()
+      .safeParse(req.body);
+    if (!parsed.success) return denyValidation(reply, 400, "invalid_support_message", parsed.error);
+    const [userAllowed, ipAllowed] = await Promise.all([
+      consumeRateLimit(ctx.pool, `contact-reply:staff:${identity.userId}`, 60, 300),
+      consumeRateLimit(ctx.pool, `contact-reply:staff-ip:${clientIp(req)}`, 60, 300),
+    ]);
+    if (!userAllowed || !ipAllowed) return deny(reply, 429, "rate_limited");
+    const dedupeKey = `contact_message_reply:${parsed.data.clientRequestId}`;
+    const client = await ctx.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const found = await client.query<{
+        id: string;
+        name: string;
+        email: string;
+        subject: string;
+        message: string;
+        customer_user_id: string | null;
+      }>(
+        `SELECT cm.id, cm.name, cm.email, cm.subject, cm.message,
+                (SELECT u.id FROM "user" u
+                  WHERE lower(u.email) = lower(cm.email) AND u.email_verified = true
+                  LIMIT 1) AS customer_user_id
+           FROM contact_messages cm WHERE cm.id = $1 FOR UPDATE`,
+        [id],
+      );
+      const contact = found.rows[0];
+      if (!contact) {
+        await client.query("ROLLBACK");
+        return deny(reply, 404, "message_not_found");
+      }
+      const priorEmail = await client.query<{ id: string }>(
+        `SELECT id FROM email_outbox WHERE dedupe_key = $1`,
+        [dedupeKey],
+      );
+      if (priorEmail.rows[0]) {
+        await client.query("COMMIT");
+        return {
+          ok: true,
+          replay: true,
+          accountLinked:
+            contact.customer_user_id !== null && contact.customer_user_id !== identity.userId,
+          emailQueued: true,
+        };
+      }
+      const references = [
+        ...new Set(
+          `${contact.subject} ${contact.message}`.toUpperCase().match(/SP-[A-Z0-9]{6,}/g) ?? [],
+        ),
+      ];
+      let booking: { id: string; reference: string } | null = null;
+      if (references.length) {
+        const rows = await client.query<{ id: string; reference: string }>(
+          `SELECT id, reference FROM reservations
+            WHERE reference = ANY($1)
+              AND (lower(guest_email) = lower($2) OR ($3::text IS NOT NULL AND guest_user_id = $3))
+            LIMIT 1`,
+          [references, contact.email, contact.customer_user_id],
+        );
+        booking = rows.rows[0] ?? null;
+      }
+      const customerUserId =
+        contact.customer_user_id && contact.customer_user_id !== identity.userId
+          ? contact.customer_user_id
+          : null;
+      let conversationId: string | null = null;
+      if (customerUserId) {
+        await client.query(
+          `INSERT INTO support_conversations (customer_user_id) VALUES ($1)
+           ON CONFLICT (customer_user_id) WHERE customer_user_id IS NOT NULL AND deleted_at IS NULL
+           DO NOTHING`,
+          [customerUserId],
+        );
+        const conv = await client.query<ConversationRow>(
+          `SELECT id, customer_user_id, status, last_message_at,
+                  last_message_seq::text AS last_message_seq, created_at, updated_at
+             FROM support_conversations WHERE customer_user_id = $1 AND deleted_at IS NULL FOR UPDATE`,
+          [customerUserId],
+        );
+        const conversation = conv.rows[0] as ConversationRow;
+        conversationId = conversation.id;
+        const { replay } = await insertMessage(
+          client,
+          conversation,
+          identity,
+          "staff",
+          parsed.data.body,
+          parsed.data.clientRequestId,
+          booking?.id,
+        );
+        if (!replay) {
+          await emitEvent(
+            client,
+            "customer",
+            "support_chat",
+            "created",
+            conversation.id,
+            customerUserId,
+          );
+          await emitEvent(client, "staff", "support_inbox", "updated", conversation.id);
+        }
+      }
+      const email = await client.query<{ id: string }>(
+        `INSERT INTO email_outbox (reservation_id, kind, dedupe_key, to_email, payload)
+         VALUES ($1, 'contact_message_reply', $2, $3, $4)
+         ON CONFLICT (dedupe_key) DO NOTHING RETURNING id`,
+        [
+          booking?.id ?? null,
+          dedupeKey,
+          contact.email,
+          JSON.stringify({
+            contact_message_id: contact.id,
+            guest_name: contact.name,
+            subject: contact.subject,
+            reply_body: parsed.data.body,
+            reference: booking?.reference ?? "",
+            account_linked: customerUserId !== null,
+            locale: "en",
+          }),
+        ],
+      );
+      await client.query(
+        `UPDATE contact_messages SET status = 'read', updated_at = now() WHERE id = $1`,
+        [id],
+      );
+      await audit(client, identity.userId, "contact_message.replied", id, {
+        accountLinked: customerUserId !== null,
+        conversationId,
+        reservationReference: booking?.reference ?? null,
+        emailOutboxId: email.rows[0]?.id ?? null,
+      });
+      await client.query("COMMIT");
+      return reply.code(201).send({
+        ok: true,
+        replay: false,
+        accountLinked: customerUserId !== null,
+        conversationId,
+        bookingReference: booking?.reference ?? null,
+        emailQueued: true,
+      });
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      if ((error as { statusCode?: number }).statusCode === 409) {
+        return deny(reply, 409, "client_request_id_reused");
+      }
+      throw error;
+    } finally {
+      client.release();
+    }
+  });
+
   app.get("/api/admin/support-chat/conversations", async (req, reply) => {
     const identity = await requireDashboardRead(ctx.auth, ctx.pool, req, reply);
     if (!identity) return;
