@@ -197,9 +197,7 @@ describe("SEO AEO verified facts", () => {
     // English and 161 Arabic chars, past the 160 snippet guideline
     // Bing flagged on the home page the day before.
     for (const lang of ["en", "ar"]) {
-      const description = headFor(lang).meta.find(
-        (entry) => entry.name === "description",
-      )?.content;
+      const description = headFor(lang).meta.find((entry) => entry.name === "description")?.content;
       expect(description).toContain("39.90");
       expect(description).toContain("62.70");
       expect(description?.length).toBeLessThanOrEqual(160);
