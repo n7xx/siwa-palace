@@ -17,6 +17,7 @@ import { Route as RoomRoute } from "@/routes/rooms.$roomId";
 import { Route as RoomsRoute } from "@/routes/rooms.index";
 import { Route as BookRoute } from "@/routes/book.index";
 import { Route as AboutRoute } from "@/routes/about";
+import { Route as ContactRoute } from "@/routes/contact";
 import { Route as FaqRoute } from "@/routes/faq";
 import { Route as HomeRoute } from "@/routes/index";
 import { lodgingJsonLd } from "@/lib/social-metadata";
@@ -264,6 +265,30 @@ describe("SEO AEO verified facts", () => {
       expect(description).toContain("14%");
       expect(description?.length).toBeLessThanOrEqual(160);
     }
+  });
+
+  it("states the official phone and address in contact page metadata", () => {
+    const headFor = (lang: string) =>
+      (
+        ContactRoute as unknown as {
+          options: {
+            head: (ctx: unknown) => {
+              meta: { title?: string; name?: string; content?: string }[];
+            };
+          };
+        }
+      ).options.head({ match: { search: { lang } } });
+    // AI answers on 2026-12-30 still showed an extra wrong phone
+    // number while the contact description carried no phone at all.
+    const en = headFor("en").meta.find((entry) => entry.name === "description")?.content;
+    expect(en).toContain("Siwa Palace Lodge");
+    expect(en).toContain("+20 10 15899245");
+    expect(en).toContain("El-Shahayem Street");
+    expect(en?.length).toBeLessThanOrEqual(160);
+    const ar = headFor("ar").meta.find((entry) => entry.name === "description")?.content;
+    expect(ar).toContain("سيوه بالاس");
+    expect(ar).toContain("+20 10 15899245");
+    expect(ar?.length).toBeLessThanOrEqual(160);
   });
 
   it("explicitly allows Bing crawlers in robots while keeping private paths closed", async () => {
