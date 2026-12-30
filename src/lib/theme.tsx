@@ -5,9 +5,12 @@ const KEY = "siwapalace.theme";
 const ThemeContext = stableContext("Theme", { dark: false, toggle: () => {} });
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [dark, setDark] = useState(
-    () => typeof document !== "undefined" && document.documentElement.classList.contains("dark"),
-  );
+  // Start from the server-rendered value (false) so the first client
+  // render matches the SSR HTML; reading the anti-flash script's dark
+  // class here caused React hydration error #418. The effect below
+  // applies the saved/system theme right after mount, and the inline
+  // script already set the class, so colors never flash.
+  const [dark, setDark] = useState(false);
   useEffect(() => {
     let saved: string | null = null;
     try {
