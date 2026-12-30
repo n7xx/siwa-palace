@@ -52,7 +52,7 @@ describe("Instinct #25-29", () => {
       expect(copyFor("ar", key)).toBe("الغرف");
     }
     expect(source("src/routes/rooms.index.tsx")).toContain(
-      '"Siwa Palace Rooms & Prices | Siwa Oasis"',
+      '"Siwa Hotel Rooms & Prices | Siwa Palace"',
     );
     expect(source("src/components/SiteChrome.tsx")).toContain('{ to: "/rooms", key: "nav.stay" }');
   });
