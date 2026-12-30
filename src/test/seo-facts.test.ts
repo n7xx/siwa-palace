@@ -15,6 +15,7 @@ import {
 } from "@/lib/social-metadata";
 import { Route as RoomRoute } from "@/routes/rooms.$roomId";
 import { Route as RoomsRoute } from "@/routes/rooms.index";
+import { Route as BookRoute } from "@/routes/book.index";
 import { Route as AboutRoute } from "@/routes/about";
 import { Route as FaqRoute } from "@/routes/faq";
 import { Route as HomeRoute } from "@/routes/index";
@@ -200,6 +201,29 @@ describe("SEO AEO verified facts", () => {
       const description = headFor(lang).meta.find((entry) => entry.name === "description")?.content;
       expect(description).toContain("39.90");
       expect(description).toContain("62.70");
+      expect(description?.length).toBeLessThanOrEqual(160);
+    }
+  });
+
+  it("states direct booking price and deposit in book page descriptions", () => {
+    const headFor = (lang: string) =>
+      (
+        BookRoute as unknown as {
+          options: {
+            head: (ctx: unknown) => {
+              meta: { title?: string; name?: string; content?: string }[];
+            };
+          };
+        }
+      ).options.head({ match: { search: { lang } } });
+    // Live audit on 2026-12-30: the book page ranked for brand
+    // searches while its description carried no price, tax or
+    // deposit fact for search and answer engines to cite.
+    for (const lang of ["en", "ar"]) {
+      const description = headFor(lang).meta.find((entry) => entry.name === "description")?.content;
+      expect(description).toContain("39.90");
+      expect(description).toContain("14%");
+      expect(description).toContain("25%");
       expect(description?.length).toBeLessThanOrEqual(160);
     }
   });

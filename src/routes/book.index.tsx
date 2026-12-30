@@ -68,8 +68,8 @@ export const Route = createFileRoute("/book/")({
         name: "description",
         content:
           headLang(ctx?.match ?? {}) === "ar"
-            ? "شوف الغرف والأسعار والتوفر المنشور حاليا في سيوة بالاس بواحة سيوة وابعت طلب الحجز مباشرة."
-            : "See rooms, prices and availability currently published by Siwa Palace in Siwa Oasis and submit a reservation.",
+            ? "احجز مباشرة في سيوة بالاس بواحة سيوة: غرف فردية ومزدوجة وثلاثية من 39.90 دولارا لليلة شاملة ضريبة 14%، مع إمكانية عربون 25% والمتبقي في الفندق."
+            : "Book direct at Siwa Palace in Siwa Oasis: single, double and triple rooms from USD 39.90 a night including 14% tax, with a 25% deposit option.",
       },
       ...pageSocialMetadata(
         headLang(ctx?.match ?? {}) === "ar"
