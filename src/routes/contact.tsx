@@ -49,14 +49,14 @@ export const Route = createFileRoute("/contact")({
         name: "description",
         content:
           headLang(ctx?.match ?? {}) === "ar"
-            ? "تواصل مع سيوة بالاس في واحة سيوة من نموذج الموقع أو صفحات التواصل المرتبطة."
-            : "Contact Siwa Palace Ecolodges Houses in Siwa Oasis through the website form or linked social pages.",
+            ? "تواصل مع سيوه بالاس في واحة سيوة: التليفون وواتساب الرسمي +20 10 15899245، شارع الشحايم، لمساعدة الحجز المباشر."
+            : "Contact Siwa Palace Lodge in Siwa Oasis: official phone and WhatsApp +20 10 15899245, El-Shahayem Street, for direct booking help.",
       },
       ...pageSocialMetadata(
         headLang(ctx?.match ?? {}) === "ar" ? "تواصل مع سيوة بالاس" : "Contact Siwa Palace",
         headLang(ctx?.match ?? {}) === "ar"
-          ? "تواصل مع فندق سيوة بالاس في واحة سيوة."
-          : "Get in touch with Siwa Palace Ecolodges Houses.",
+          ? "تواصل مع سيوه بالاس في واحة سيوة: +20 10 15899245."
+          : "Contact Siwa Palace Lodge in Siwa Oasis: +20 10 15899245.",
       ),
     ],
     links: canonicalMetadata("/contact", headLang(ctx?.match ?? {})).links,
