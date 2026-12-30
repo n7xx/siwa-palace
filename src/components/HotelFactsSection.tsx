@@ -45,7 +45,7 @@ export function HotelFactsSection() {
           {lang === "ar" ? "احجز مباشرة من الموقع الرسمي" : "Book direct on the official website"}
         </Link>
         <Link to="/rooms" search={langSearch(lang)} className="hover:text-copper">
-          {lang === "ar" ? "شوف الغرف والأسعار" : "See rooms and prices"}
+          {lang === "ar" ? "فندق في سيوة: الغرف والأسعار" : "Hotel in Siwa: rooms and prices"}
         </Link>
         <Link to="/faq" search={langSearch(lang)} className="hover:text-copper">
           {lang === "ar" ? "أسئلة الحجز والعربون" : "Booking and deposit questions"}

@@ -28,15 +28,15 @@ export const Route = createFileRoute("/faq")({
       {
         title:
           headLang(ctx?.match ?? {}) === "ar"
-            ? "أسئلة سيوة بالاس: الحجز والغرف والأسعار"
-            : "Siwa Palace FAQ: Booking, Rooms & Prices",
+            ? "فندق في سيوة: أسئلة سيوه بالاس والغرف والأسعار"
+            : "Hotel in Siwa FAQ | Siwa Palace Rooms & Prices",
       },
       {
         name: "description",
         content:
           headLang(ctx?.match ?? {}) === "ar"
-            ? "إجابات عن حجز سيوة بالاس المباشر والعربون والمتبقي والغرف والأسعار شاملة الضريبة ومواعيد الوصول والمغادرة."
-            : "Answers about direct booking, deposits, remaining balances, rooms, tax-inclusive prices, check-in and check-out at Siwa Palace.",
+            ? "إجابات عن فندق سيوه بالاس في سيوة: الحجز المباشر والعربون والغرف والأسعار شاملة الضريبة ومواعيد الوصول والمغادرة."
+            : "Answers about Siwa Palace, a hotel in Siwa Oasis: direct booking, 25% deposit, rooms, tax-inclusive prices, check-in and check-out.",
       },
       ...pageSocialMetadata(
         headLang(ctx?.match ?? {}) === "ar"

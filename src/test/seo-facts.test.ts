@@ -41,6 +41,24 @@ describe("SEO AEO verified facts", () => {
     ).toContain("62.70");
   });
 
+  it("covers generic hotel searches and spelling variants without stuffing", async () => {
+    const lodging = lodgingJsonLd().children;
+    for (const variant of ["SiwaPalace", "سيوهبالاس", "سيوةبالاس", "فندق سيوه بالاس"]) {
+      expect(lodging).toContain(variant);
+    }
+    expect(factsText("ar").heading).toContain("فندق في سيوة");
+    expect(factsText("ar").intro).toContain("فنادق سيوة");
+    expect(factsText("en").heading).toContain("Hotel in Siwa");
+    expect(factsText("en").intro).toContain("Siwa hotels");
+    expect(factsFaq("ar")[0]?.question).toContain("فندق في سيوة");
+    expect(factsFaq("en")[0]?.question).toContain("hotel in Siwa");
+    const llms = await crawlerResponse(new Request("https://siwapalace.com/llms.txt"), {})?.text();
+    expect(llms).toContain("SiwaPalace");
+    expect(llms).toContain("سيوهبالاس");
+    expect(llms).toContain("hotel in Siwa Oasis");
+    expect(llms).toContain("فندق في سيوة");
+  });
+
   it("keeps Arabic canonical, og locale and meta language together", () => {
     const rooms = canonicalMetadata("/rooms", "ar");
     expect(rooms.links).toContainEqual({

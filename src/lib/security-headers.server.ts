@@ -299,10 +299,10 @@ function llmsBody(origin: string): string {
     "",
     "## Key pages",
     "",
-    `- [Home](${origin}/): Hotel overview, verified facts and direct booking.`,
-    `- [Arabic home](${origin}/?lang=ar): الصفحة الرئيسية بالعربية.`,
-    `- [Rooms](${origin}/rooms): Room types, counts, occupancy and prices.`,
-    `- [Arabic rooms](${origin}/rooms?lang=ar): أنواع الغرف والأسعار بالعربية.`,
+    `- [Home](${origin}/): Siwa Palace, a hotel in Siwa Oasis, Egypt. Overview, verified facts and direct booking among Siwa hotels.`,
+    `- [Arabic home](${origin}/?lang=ar): سيوه بالاس، فندق في سيوة بواحة سيوة، الصفحة الرئيسية بالعربية.`,
+    `- [Rooms](${origin}/rooms): Siwa hotel rooms at Siwa Palace, room types, counts, occupancy and prices.`,
+    `- [Arabic rooms](${origin}/rooms?lang=ar): غرف فندق سيوه بالاس في سيوة وأنواعها وأسعارها بالعربية.`,
     ...ROOM_TYPE_FACTS.map(
       (room) =>
         `- [${room.nameEn}](${origin}${room.path}): ${en.roomLine(room)} Arabic: ${origin}${room.path}?lang=ar`,
