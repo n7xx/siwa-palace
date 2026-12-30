@@ -38,15 +38,15 @@ export const Route = createFileRoute("/rooms/")({
       {
         title:
           headLang(ctx?.match ?? {}) === "ar"
-            ? "غرف سيوة بالاس وأسعارها | واحة سيوة"
-            : "Siwa Palace Rooms & Prices | Siwa Oasis",
+            ? "غرف فندق سيوه بالاس في سيوة وأسعارها"
+            : "Siwa Hotel Rooms & Prices | Siwa Palace",
       },
       {
         name: "description",
         content:
           headLang(ctx?.match ?? {}) === "ar"
-            ? "غرف سيوة بالاس في واحة سيوة: 5 فردية لضيف، و5 مزدوجة لضيف أو ضيفين، و5 ثلاثية لضيفين أو ثلاثة، من 39.90 إلى 62.70 دولارا شاملة ضريبة 14%."
-            : "Siwa Palace rooms in Siwa Oasis: 5 single (1 guest), 5 double (1 to 2), 5 triple (2 to 3). USD 39.90 to 62.70 a night including 14% tax.",
+            ? "غرف فندق سيوه بالاس في سيوة: 5 فردية، و5 مزدوجة، و5 ثلاثية، من 39.90 إلى 62.70 دولارا لليلة شاملة ضريبة 14%، مع عربون 25%."
+            : "Rooms at Siwa Palace, a hotel in Siwa Oasis: 5 single, 5 double, 5 triple. USD 39.90 to 62.70/night incl. 14% tax, 25% deposit.",
       },
       ...pageSocialMetadata(
         headLang(ctx?.match ?? {}) === "ar"

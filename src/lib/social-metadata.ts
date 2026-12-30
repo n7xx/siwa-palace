@@ -212,7 +212,7 @@ export function lodgingJsonLd() {
         url: `${origin}/`,
         mainEntityOfPage: { "@id": `${origin}/#website` },
         description:
-          "Siwa Palace Eco-Lodge (سيوة بالاس) in Siwa Oasis, Egypt. Official direct booking for 15 rooms: 5 Single, 5 Double and 5 Triple.",
+          "Siwa Palace Eco-Lodge (سيوه بالاس), a hotel in Siwa Oasis, Egypt. Official direct booking for 15 rooms: 5 Single, 5 Double and 5 Triple, from USD 39.90 a night including 14% tax with a 25% deposit option.",
         image: socialImageUrl(),
         logo: `${origin}/icon-512.png`,
         telephone: HOTEL_FACTS.telephone,

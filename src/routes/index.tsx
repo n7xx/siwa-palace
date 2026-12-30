@@ -44,15 +44,15 @@ export const Route = createFileRoute("/")({
       {
         title:
           headLang(ctx?.match ?? {}) === "ar"
-            ? "سيوة بالاس | فندق في واحة سيوة، مصر: الغرف والحجز المباشر"
-            : "Siwa Palace Eco-Lodge | Siwa Oasis Hotel, Direct Booking",
+            ? "سيوه بالاس | فندق في سيوة، واحة سيوة بمصر"
+            : "Siwa Palace Eco-Lodge | Hotel in Siwa, Egypt",
       },
       {
         name: "description",
         content:
           headLang(ctx?.match ?? {}) === "ar"
-            ? "احجز مباشرة في سيوة بالاس (سيوه بالاس)، فندق بيئي في واحة سيوة بمصر فيه 15 غرفة فردية ومزدوجة وثلاثية، بأسعار تبدأ من 39.90 دولارا لليلة شاملة الضريبة."
-            : "Book direct at Siwa Palace Eco-Lodge (Siwa Palace Lodge) in Siwa Oasis, Egypt: 15 rooms from USD 39.90 a night including tax, 25% deposit.",
+            ? "احجز مباشرة في سيوه بالاس (سيوة بالاس)، فندق في سيوة بواحة سيوة في مصر: 15 غرفة من 39.90 دولارا لليلة شاملة الضريبة، مع عربون 25%."
+            : "Book direct at Siwa Palace Eco-Lodge (Siwa Palace Lodge), a hotel in Siwa Oasis, Egypt: 15 rooms from USD 39.90/night incl. tax, 25% deposit.",
       },
       ...pageSocialMetadata(
         headLang(ctx?.match ?? {}) === "ar"
