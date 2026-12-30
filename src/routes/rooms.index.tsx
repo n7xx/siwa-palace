@@ -45,8 +45,8 @@ export const Route = createFileRoute("/rooms/")({
         name: "description",
         content:
           headLang(ctx?.match ?? {}) === "ar"
-            ? "15 غرفة في سيوة بالاس بواحة سيوة: 5 فردية لضيف واحد، و5 مزدوجة لضيف أو ضيفين، و5 ثلاثية لضيفين أو ثلاثة. الأسعار من 39.90 إلى 62.70 دولارا لليلة شاملة ضريبة 14%."
-            : "15 rooms at Siwa Palace in Siwa Oasis: 5 single for 1 guest, 5 double for 1 to 2, 5 triple for 2 to 3 guests. Prices USD 39.90 to 62.70 per night including 14% tax.",
+            ? "غرف سيوة بالاس في واحة سيوة: 5 فردية لضيف، و5 مزدوجة لضيف أو ضيفين، و5 ثلاثية لضيفين أو ثلاثة، من 39.90 إلى 62.70 دولارا شاملة ضريبة 14%."
+            : "Siwa Palace rooms in Siwa Oasis: 5 single (1 guest), 5 double (1 to 2), 5 triple (2 to 3). USD 39.90 to 62.70 a night including 14% tax.",
       },
       ...pageSocialMetadata(
         headLang(ctx?.match ?? {}) === "ar"
