@@ -236,8 +236,34 @@ describe("SEO AEO verified facts", () => {
         };
       }
     ).options.head({ match: { search: { lang: "ar" } } });
-    expect(head.meta.find((entry) => entry.title)?.title).toContain("عن سيوة بالاس");
+    expect(head.meta.find((entry) => entry.title)?.title).toContain("عن سيوه بالاس");
     expect(head.meta.find((entry) => entry.name === "description")?.content).toContain("واحة سيوة");
+  });
+
+  it("names the Lodge and direct booking facts in about page metadata", () => {
+    const headFor = (lang: string) =>
+      (
+        AboutRoute as unknown as {
+          options: {
+            head: (ctx: unknown) => {
+              meta: { title?: string; name?: string; content?: string }[];
+            };
+          };
+        }
+      ).options.head({ match: { search: { lang } } });
+    // Live measurement on 2026-12-30: the official site was absent
+    // from the top 10 for "Siwa Palace Lodge" while the about page
+    // metadata named neither the Lodge nor any room or price fact.
+    const en = headFor("en");
+    expect(en.meta.find((entry) => entry.title)?.title).toContain("Siwa Palace Lodge");
+    expect(en.meta.find((entry) => entry.title)?.title?.length).toBeLessThanOrEqual(70);
+    for (const lang of ["en", "ar"]) {
+      const description = headFor(lang).meta.find((entry) => entry.name === "description")?.content;
+      expect(description).toContain("15");
+      expect(description).toContain("39.90");
+      expect(description).toContain("14%");
+      expect(description?.length).toBeLessThanOrEqual(160);
+    }
   });
 
   it("explicitly allows Bing crawlers in robots while keeping private paths closed", async () => {

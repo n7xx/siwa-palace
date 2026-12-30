@@ -36,15 +36,15 @@ export const Route = createFileRoute("/about")({
       {
         title:
           headLang(ctx?.match ?? {}) === "ar"
-            ? "عن سيوة بالاس | فندق بيئي في واحة سيوة، مصر"
-            : "About Siwa Palace | Eco Lodge in Siwa Oasis, Egypt",
+            ? "عن سيوه بالاس | فندق بيئي في واحة سيوة، مصر"
+            : "About Siwa Palace Lodge | Eco-Lodge in Siwa Oasis, Egypt",
       },
       {
         name: "description",
         content:
           headLang(ctx?.match ?? {}) === "ar"
-            ? "سيوة بالاس فندق بيئي في واحة سيوة بالصحراء الغربية في مصر، مستوحى من طبيعة الواحة وتقليد البناء الطيني."
-            : "Siwa Palace Ecolodges Houses is a lodge in Siwa Oasis, in Egypt's Western Desert, shaped by the oasis and its earthen building tradition.",
+            ? "عن سيوه بالاس، فندق بيئي في واحة سيوة بمصر: 15 غرفة (5 فردي و5 زوجي و5 ثلاثي) وحجز مباشر من 39.90 دولار لليلة شامل ضريبة 14%."
+            : "About Siwa Palace Lodge, an eco-lodge in Siwa Oasis, Egypt: 15 rooms (5 Single, 5 Double, 5 Triple) and direct booking from USD 39.90/night incl. 14% tax.",
       },
       ...pageSocialMetadata(
         headLang(ctx?.match ?? {}) === "ar" ? "عن سيوة بالاس" : "About Siwa Palace",
