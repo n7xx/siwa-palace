@@ -153,7 +153,11 @@ async function runStream(stream: SharedStream): Promise<void> {
         signal: stream.controller.signal,
       });
       clearTimeout(joinTimer);
-      if (!response.ok || !response.body) throw new Error(`events ${response.status}`);
+      if (!response.ok || !response.body) {
+        const error = new Error(`events ${response.status}`) as Error & { status?: number };
+        error.status = response.status;
+        throw error;
+      }
       attempt = 0;
       stream.lastFrameAt = Date.now();
       setStreamState(stream, "live");
@@ -201,8 +205,17 @@ async function runStream(stream: SharedStream): Promise<void> {
         }
       }
       throw new Error("events stream ended");
-    } catch {
+    } catch (error) {
       if (stream.disposed) return;
+      const status = (error as { status?: unknown } | null)?.status;
+      if (status === 401 || status === 403) {
+        // Auth refusal is not transient: retrying only spams the
+        // console with 401s. Polling fallback keeps subscribers
+        // fresh, and a later sign-in mounts a fresh stream.
+        setStreamState(stream, "offline");
+        teardownStream(stream);
+        return;
+      }
       setStreamState(stream, attempt >= 3 ? "offline" : "connecting");
       const delay = reconnectDelayMs(attempt);
       attempt += 1;

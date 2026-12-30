@@ -115,10 +115,17 @@ export function SupportChatWidget({ guest = false }: { guest?: boolean }) {
     refetchInterval: open ? 30_000 : false,
   });
 
-  useTableChanges(["support_chat"], () => {
-    void qc.invalidateQueries({ queryKey: UNREAD_KEY });
-    void qc.invalidateQueries({ queryKey: THREAD_KEY });
-  });
+  // The customer SSE stream (/api/me/events) requires a signed-in
+  // session; guests poll unread/thread instead. Subscribing as a
+  // guest produced a repeating 401 in the console.
+  useTableChanges(
+    ["support_chat"],
+    () => {
+      void qc.invalidateQueries({ queryKey: UNREAD_KEY });
+      void qc.invalidateQueries({ queryKey: THREAD_KEY });
+    },
+    !guest,
+  );
 
   // Notify on a staff reply arriving while the panel is closed: toast in
   // page, plus a browser notification only when permission was already
