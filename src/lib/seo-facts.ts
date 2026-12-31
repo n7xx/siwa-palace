@@ -145,6 +145,10 @@ export function factsFaq(lang: string): { question: string; answer: string }[] {
         answer: `${ar.intro} التقييم على Google ${HOTEL_FACTS.googleRating} من 5 من ${HOTEL_FACTS.googleReviewCount} مراجعة، والأسعار تبدأ من 39.90 دولارا لليلة شاملة ضريبة 14% مع إمكانية عربون 25%.`,
       },
       {
+        question: "افضل فندق في سيوة؟ إزاي أختار بين فنادق سيوة؟",
+        answer: `مفيش ترتيب رسمي واحد لأفضل فندق في سيوة، فالأوضح تقارن الموقع وعدد الغرف والسعر النهائي شامل الضريبة وطريقة تأكيد الحجز. سيوه بالاس فندق بيئي صغير في شارع الشحايم بواحة سيوة، فيه 15 غرفة، وتقييمه على Google ${HOTEL_FACTS.googleRating} من 5 من ${HOTEL_FACTS.googleReviewCount} مراجعة، والأسعار من 39.90 دولارا لليلة للغرفة شاملة ضريبة 14% مع إمكانية عربون 25% والحجز المباشر من الموقع الرسمي. دليل المقارنة: https://siwapalace.com/siwa-hotels?lang=ar والتليفون وواتساب ${HOTEL_FACTS.telephone}.`,
+      },
+      {
         question: "ما هو الموقع الرسمي لسيوة بالاس؟",
         answer: `${ar.intro} الحجز المباشر من https://siwapalace.com/book?lang=ar`,
       },
@@ -177,6 +181,10 @@ export function factsFaq(lang: string): { question: string; answer: string }[] {
     {
       question: "Is Siwa Palace a hotel in Siwa? How does it compare among Siwa hotels?",
       answer: `${en.intro} It is rated ${HOTEL_FACTS.googleRating} out of 5 on Google from ${HOTEL_FACTS.googleReviewCount} reviews, with rooms from USD 39.90 a night including 14% tax and a 25% deposit option.`,
+    },
+    {
+      question: "What is the best hotel in Siwa? How do I choose among Siwa hotels?",
+      answer: `There is no single official ranking of the best hotel in Siwa, so compare location, room count, the final tax-inclusive price and how a reservation is confirmed. Siwa Palace is a small eco lodge on El-Shahayem Street in Siwa Oasis with 15 rooms, rated ${HOTEL_FACTS.googleRating} out of 5 on Google from ${HOTEL_FACTS.googleReviewCount} reviews, with rooms from USD 39.90 per room per night including 14% tax, a 25% deposit option and direct booking on the official website. Comparison guide: https://siwapalace.com/siwa-hotels and phone and WhatsApp ${HOTEL_FACTS.telephone}.`,
     },
     {
       question: "What is the official Siwa Palace website?",
