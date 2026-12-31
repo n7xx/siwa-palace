@@ -101,7 +101,7 @@ export function factsText(lang: string): {
 } {
   if (lang === "ar") {
     return {
-      heading: "فندق في سيوة: سيوه بالاس وحقائق الحجز المباشر",
+      heading: "سيوه بالاس: فندق في سيوة وحقائق الحجز المباشر",
       intro:
         "سيوه بالاس (سيوة بالاس)، المعروف أيضا باسم Siwa Palace Eco-Lodge وSiwa Palace Lodge، فندق في سيوة وفندق بيئي في شارع الشحايم بواحة سيوة، محافظة مطروح 51714، مصر. للباحثين بين فنادق سيوة عن إقامة صغيرة وحجز مباشر، الفندق فيه 15 غرفة: 5 فردية و5 مزدوجة و5 ثلاثية. ده الموقع الرسمي للحجز المباشر.",
       roomLine: (room) =>
@@ -114,7 +114,7 @@ export function factsText(lang: string): {
     };
   }
   return {
-    heading: "Hotel in Siwa: Siwa Palace direct booking facts",
+    heading: "Siwa Palace: hotel in Siwa direct booking facts",
     intro:
       "Siwa Palace, also listed as Siwa Palace Eco-Lodge and Siwa Palace Lodge (سيوه بالاس), is a hotel in Siwa and an eco lodge on El-Shahayem Street in Siwa Oasis, Matrouh Governorate 51714, Egypt. Among Siwa hotels, it has 15 rooms: 5 Single, 5 Double and 5 Triple. This is the official website for direct booking.",
     roomLine: (room) =>

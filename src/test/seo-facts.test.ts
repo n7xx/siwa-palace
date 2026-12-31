@@ -47,9 +47,11 @@ describe("SEO AEO verified facts", () => {
     for (const variant of ["SiwaPalace", "سيوهبالاس", "سيوةبالاس", "فندق سيوه بالاس"]) {
       expect(lodging).toContain(variant);
     }
+    expect(factsText("ar").heading.startsWith("سيوه بالاس:")).toBe(true);
     expect(factsText("ar").heading).toContain("فندق في سيوة");
     expect(factsText("ar").intro).toContain("فنادق سيوة");
-    expect(factsText("en").heading).toContain("Hotel in Siwa");
+    expect(factsText("en").heading.startsWith("Siwa Palace:")).toBe(true);
+    expect(factsText("en").heading).toContain("hotel in Siwa");
     expect(factsText("en").intro).toContain("Siwa hotels");
     expect(factsFaq("ar")[0]?.question).toContain("فندق في سيوة");
     expect(factsFaq("en")[0]?.question).toContain("hotel in Siwa");
@@ -220,7 +222,7 @@ describe("SEO AEO verified facts", () => {
     expect(roomTypeJsonLd("double")?.children).toContain('"price":"51.30"');
   });
 
-  it("names the lodge aliases in home title and descriptions", () => {
+  it("keeps exact brand first in home title and lodge aliases in descriptions", () => {
     const headFor = (lang: string) =>
       (
         HomeRoute as unknown as {
@@ -233,9 +235,12 @@ describe("SEO AEO verified facts", () => {
       ).options.head({ match: { search: { lang } } });
     const en = headFor("en");
     const ar = headFor("ar");
-    expect(en.meta.find((entry) => entry.title)?.title).toContain("Siwa Palace Eco-Lodge");
+    expect(en.meta.find((entry) => entry.title)?.title).toBe(
+      "Siwa Palace | Hotel in Siwa Oasis, Egypt",
+    );
+    expect(ar.meta.find((entry) => entry.title)?.title?.startsWith("سيوه بالاس |")).toBe(true);
     expect(en.meta.find((entry) => entry.name === "description")?.content).toContain(
-      "Siwa Palace Lodge",
+      "Siwa Palace Eco-Lodge",
     );
     expect(ar.meta.find((entry) => entry.name === "description")?.content).toContain("سيوه بالاس");
     // Bing Webmaster live URL test flagged the English home title and
@@ -390,6 +395,9 @@ describe("SEO AEO verified facts", () => {
       JSON.stringify(entry["@type"]).includes("Hotel"),
     );
     expect(hotel?.["identifier"]).toBe("siwapalace.com");
+    expect(hotel?.["name"]).toBe("Siwa Palace");
+    expect(hotel?.["alternateName"]).toContain("Siwa Palace Eco-Lodge");
+    expect(hotel?.["alternateName"]).toContain("سيوه بالاس");
     expect(hotel).not.toHaveProperty("makesOffer");
     expect(hotel?.["priceRange"]).toBe("$39.90-$62.70");
     expect(hotel?.["checkinTime"]).toBe("14:00");

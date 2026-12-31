@@ -28,8 +28,8 @@ export const Route = createFileRoute("/faq")({
       {
         title:
           headLang(ctx?.match ?? {}) === "ar"
-            ? "فندق في سيوة: أسئلة سيوه بالاس والغرف والأسعار"
-            : "Hotel in Siwa FAQ | Siwa Palace Rooms & Prices",
+            ? "سيوه بالاس: أسئلة فندق في سيوة والغرف والأسعار"
+            : "Siwa Palace FAQ | Hotel in Siwa Rooms & Prices",
       },
       {
         name: "description",
@@ -40,10 +40,10 @@ export const Route = createFileRoute("/faq")({
       },
       ...pageSocialMetadata(
         headLang(ctx?.match ?? {}) === "ar"
-          ? "أسئلة سيوة بالاس: الحجز والغرف والأسعار"
+          ? "أسئلة سيوه بالاس: الحجز والغرف والأسعار"
           : "Siwa Palace FAQ: Booking, Rooms & Prices",
         headLang(ctx?.match ?? {}) === "ar"
-          ? "إجابات عن الحجز المباشر والعربون والغرف والأسعار في سيوة بالاس بواحة سيوة."
+          ? "إجابات عن الحجز المباشر والعربون والغرف والأسعار في سيوه بالاس بواحة سيوة."
           : "Answers about direct booking, deposits, rooms and prices at Siwa Palace in Siwa Oasis.",
       ),
     ],
