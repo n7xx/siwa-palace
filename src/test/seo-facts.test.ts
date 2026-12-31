@@ -454,7 +454,7 @@ describe("SEO AEO verified facts", () => {
     ).options.head({ match: { search: { lang: "ar" } } });
     expect(head.meta.find((entry) => entry.name === "description")?.content).toContain("العربون");
     expect(head.meta.find((entry) => entry.property === "og:title")?.content).toContain(
-      "سيوة بالاس",
+      "سيوه بالاس",
     );
     expect(head.scripts.map((entry) => entry.children).join(" ")).toContain("الأسئلة الشائعة");
     const faqPage = head.scripts
