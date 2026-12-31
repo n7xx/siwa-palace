@@ -45,21 +45,21 @@ export const Route = createFileRoute("/")({
         title:
           headLang(ctx?.match ?? {}) === "ar"
             ? "سيوه بالاس | فندق في سيوة، واحة سيوة بمصر"
-            : "Siwa Palace Eco-Lodge | Hotel in Siwa, Egypt",
+            : "Siwa Palace | Hotel in Siwa Oasis, Egypt",
       },
       {
         name: "description",
         content:
           headLang(ctx?.match ?? {}) === "ar"
             ? "احجز مباشرة في سيوه بالاس (سيوة بالاس)، فندق في سيوة بواحة سيوة في مصر: 15 غرفة من 39.90 دولارا لليلة شاملة الضريبة، مع عربون 25%."
-            : "Book direct at Siwa Palace Eco-Lodge (Siwa Palace Lodge), a hotel in Siwa Oasis, Egypt: 15 rooms from USD 39.90/night incl. tax, 25% deposit.",
+            : "Book direct at Siwa Palace, also listed as Siwa Palace Eco-Lodge, a hotel in Siwa Oasis: 15 rooms from USD 39.90/night incl. tax, 25% deposit.",
       },
       ...pageSocialMetadata(
         headLang(ctx?.match ?? {}) === "ar"
-          ? "سيوة بالاس | واحة سيوة، مصر"
-          : "Siwa Palace Eco-Lodge | Siwa Oasis, Egypt",
+          ? "سيوه بالاس | واحة سيوة، مصر"
+          : "Siwa Palace | Siwa Oasis, Egypt",
         headLang(ctx?.match ?? {}) === "ar"
-          ? "الموقع الرسمي لسيوة بالاس في واحة سيوة: 15 غرفة وحجز مباشر وأسعار واضحة شاملة الضريبة."
+          ? "الموقع الرسمي لسيوه بالاس في واحة سيوة: 15 غرفة وحجز مباشر وأسعار واضحة شاملة الضريبة."
           : "The official Siwa Palace website in Siwa Oasis: 15 rooms, direct booking and clear prices including tax.",
       ),
     ],
@@ -142,7 +142,7 @@ function HomePage() {
             {c("hero.eyebrow")}
           </p>
           <h1 className="mt-5 max-w-4xl font-display hero-title text-5xl font-medium leading-[1.04] sm:text-7xl lg:text-8xl">
-            {l("name")}
+            {lang === "ar" ? "سيوه بالاس" : "Siwa Palace"}
           </h1>
           <div className="mt-8 flex flex-wrap gap-3">
             <Button
