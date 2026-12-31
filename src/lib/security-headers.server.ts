@@ -269,7 +269,7 @@ function llmsBody(origin: string): string {
   const en = factsText("en");
   const ar = factsText("ar");
   return [
-    "# Siwa Palace (سيوة بالاس)",
+    "# Siwa Palace (سيوه بالاس)",
     "",
     `> ${en.intro} A submitted reservation is confirmed only when its status says Confirmed; card details are not entered on the website.`,
     "",
