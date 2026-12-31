@@ -53,6 +53,12 @@ describe("SEO AEO verified facts", () => {
     expect(factsText("en").intro).toContain("Siwa hotels");
     expect(factsFaq("ar")[0]?.question).toContain("فندق في سيوة");
     expect(factsFaq("en")[0]?.question).toContain("hotel in Siwa");
+    expect(factsFaq("ar")[1]?.question).toContain("افضل فندق في سيوة");
+    expect(factsFaq("ar")[1]?.answer).toContain("مفيش ترتيب رسمي واحد");
+    expect(factsFaq("ar")[1]?.answer).toContain("39.90");
+    expect(factsFaq("en")[1]?.question).toContain("best hotel in Siwa");
+    expect(factsFaq("en")[1]?.answer).toContain("no single official ranking");
+    expect(factsFaq("en")[1]?.answer).toContain("USD 39.90");
     const llms = await crawlerResponse(new Request("https://siwapalace.com/llms.txt"), {})?.text();
     expect(llms?.startsWith("# Siwa Palace (سيوه بالاس)")).toBe(true);
     expect(llms).toContain("SiwaPalace");
