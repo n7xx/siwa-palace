@@ -50,6 +50,11 @@ export function HotelFactsSection() {
         <Link to="/faq" search={langSearch(lang)} className="hover:text-copper">
           {lang === "ar" ? "أسئلة الحجز والعربون" : "Booking and deposit questions"}
         </Link>
+        <Link to="/siwa-hotels" search={langSearch(lang)} className="hover:text-copper">
+          {lang === "ar"
+            ? "فنادق سيوة: دليل اختيار فندق في سيوة"
+            : "Siwa hotels: guide to choosing a hotel in Siwa"}
+        </Link>
         <Link to="/destination" search={langSearch(lang)} className="hover:text-copper">
           {lang === "ar" ? "دليل واحة سيوة" : "Siwa Oasis guide"}
         </Link>

@@ -20,6 +20,7 @@ import { Route as AboutRoute } from "@/routes/about";
 import { Route as ContactRoute } from "@/routes/contact";
 import { Route as FaqRoute } from "@/routes/faq";
 import { Route as HomeRoute } from "@/routes/index";
+import { Route as SiwaHotelsRoute } from "@/routes/siwa-hotels";
 import { lodgingJsonLd } from "@/lib/social-metadata";
 import { factsFaq, factsText, ROOM_TYPE_FACTS } from "@/lib/seo-facts";
 
@@ -58,6 +59,40 @@ describe("SEO AEO verified facts", () => {
     expect(llms).toContain("سيوهبالاس");
     expect(llms).toContain("hotel in Siwa Oasis");
     expect(llms).toContain("فندق في سيوة");
+    expect(llms).toContain("https://siwapalace.com/siwa-hotels?lang=ar");
+    expect(llms).toContain("238 reviews");
+  });
+
+  it("gives generic Siwa hotel searches a dedicated bilingual page", () => {
+    const headFor = (lang: string) =>
+      (
+        SiwaHotelsRoute as unknown as {
+          options: {
+            head: (ctx: unknown) => {
+              meta: { title?: string; name?: string; content?: string }[];
+              links: { rel: string; href: string }[];
+              scripts: { children: string }[];
+            };
+          };
+        }
+      ).options.head({ match: { search: { lang } } });
+    const en = headFor("en");
+    const ar = headFor("ar");
+    expect(en.meta.find((entry) => entry.title)?.title).toContain("Siwa Hotels");
+    expect(en.meta.find((entry) => entry.name === "description")?.content).toContain("Siwa hotels");
+    expect(ar.meta.find((entry) => entry.title)?.title).toContain("فنادق سيوة");
+    expect(ar.meta.find((entry) => entry.name === "description")?.content).toContain(
+      "فندق في سيوة",
+    );
+    expect(ar.links).toContainEqual({
+      rel: "canonical",
+      href: "https://siwapalace.com/siwa-hotels?lang=ar",
+    });
+    expect(en.scripts.map((entry) => entry.children).join(" ")).toContain('"WebPage"');
+    const page = readFileSync("src/routes/siwa-hotels.tsx", "utf8");
+    for (const variant of ["SiwaPalace", "Siwa Palace Lodge", "سيوهبالاس", "سيوةبالاس"]) {
+      expect(page).toContain(variant);
+    }
   });
 
   it("keeps Arabic canonical, og locale and meta language together", () => {
@@ -138,7 +173,9 @@ describe("SEO AEO verified facts", () => {
     expect(sitemap).toContain("<loc>https://siwapalace.com/rooms/preference-double</loc>");
     expect(sitemap).toContain("<loc>https://siwapalace.com/rooms/preference-double?lang=ar</loc>");
     expect(sitemap).toContain("<loc>https://siwapalace.com/?lang=ar</loc>");
-    expect(sitemap).toContain("<lastmod>2026-12-30</lastmod>");
+    expect(sitemap).toContain("<lastmod>2026-12-31</lastmod>");
+    expect(sitemap).toContain("<loc>https://siwapalace.com/siwa-hotels</loc>");
+    expect(sitemap).toContain("<loc>https://siwapalace.com/siwa-hotels?lang=ar</loc>");
     expect(sitemap).toContain("<image:title>Double room at Siwa Palace, Siwa Oasis</image:title>");
     expect(sitemap).toContain("<image:title>Siwa Palace rooms in Siwa Oasis, Egypt</image:title>");
   });
@@ -214,7 +251,7 @@ describe("SEO AEO verified facts", () => {
           };
         }
       ).options.head({ match: { search: { lang } } });
-    // Live audit on 2026-12-30 found the rooms descriptions at 164
+    // Live audit on 2026-12-31 found the rooms descriptions at 164
     // English and 161 Arabic chars, past the 160 snippet guideline
     // Bing flagged on the home page the day before.
     for (const lang of ["en", "ar"]) {
@@ -236,7 +273,7 @@ describe("SEO AEO verified facts", () => {
           };
         }
       ).options.head({ match: { search: { lang } } });
-    // Live audit on 2026-12-30: the book page ranked for brand
+    // Live audit on 2026-12-31: the book page ranked for brand
     // searches while its description carried no price, tax or
     // deposit fact for search and answer engines to cite.
     for (const lang of ["en", "ar"]) {
@@ -271,7 +308,7 @@ describe("SEO AEO verified facts", () => {
           };
         }
       ).options.head({ match: { search: { lang } } });
-    // Live measurement on 2026-12-30: the official site was absent
+    // Live measurement on 2026-12-31: the official site was absent
     // from the top 10 for "Siwa Palace Lodge" while the about page
     // metadata named neither the Lodge nor any room or price fact.
     const en = headFor("en");
@@ -297,7 +334,7 @@ describe("SEO AEO verified facts", () => {
           };
         }
       ).options.head({ match: { search: { lang } } });
-    // AI answers on 2026-12-30 still showed an extra wrong phone
+    // AI answers on 2026-12-31 still showed an extra wrong phone
     // number while the contact description carried no phone at all.
     const en = headFor("en").meta.find((entry) => entry.name === "description")?.content;
     expect(en).toContain("Siwa Palace Lodge");
@@ -364,7 +401,7 @@ describe("SEO AEO verified facts", () => {
       expect(entry.item["brand"]).toEqual({ "@type": "Brand", name: "Siwa Palace" });
       const offers = entry.item["offers"] as Record<string, unknown>;
       expect(offers["priceCurrency"]).toBe("USD");
-      expect(offers["availabilityStarts"]).toBe("2026-12-30");
+      expect(offers["availabilityStarts"]).toBe("2026-12-31");
       // itemOffered must stay a bare @id reference: a second full
       // Product copy with the same @id made Google report a critical
       // Duplicate field 'brand' in Merchant listings.
@@ -382,7 +419,7 @@ describe("SEO AEO verified facts", () => {
     expect(roomType["brand"]).toEqual({ "@type": "Brand", name: "Siwa Palace" });
     const roomOffers = roomType["offers"] as Record<string, unknown>;
     expect(roomOffers["priceCurrency"]).toBe("USD");
-    expect(roomOffers["availabilityStarts"]).toBe("2026-12-30");
+    expect(roomOffers["availabilityStarts"]).toBe("2026-12-31");
     expect(roomOffers["itemOffered"]).toEqual({ "@id": roomType["@id"] });
   });
 
