@@ -238,9 +238,7 @@ describe("SEO AEO verified facts", () => {
     expect(en.meta.find((entry) => entry.title)?.title).toBe(
       "Siwa Palace | Hotel in Siwa Oasis, Egypt",
     );
-    expect(
-      ar.meta.find((entry) => entry.title)?.title?.startsWith("سيوه بالاس |"),
-    ).toBe(true);
+    expect(ar.meta.find((entry) => entry.title)?.title?.startsWith("سيوه بالاس |")).toBe(true);
     expect(en.meta.find((entry) => entry.name === "description")?.content).toContain(
       "Siwa Palace Eco-Lodge",
     );
