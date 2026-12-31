@@ -53,6 +53,7 @@ describe("SEO AEO verified facts", () => {
     expect(factsFaq("ar")[0]?.question).toContain("فندق في سيوة");
     expect(factsFaq("en")[0]?.question).toContain("hotel in Siwa");
     const llms = await crawlerResponse(new Request("https://siwapalace.com/llms.txt"), {})?.text();
+    expect(llms?.startsWith("# Siwa Palace (سيوه بالاس)")).toBe(true);
     expect(llms).toContain("SiwaPalace");
     expect(llms).toContain("سيوهبالاس");
     expect(llms).toContain("hotel in Siwa Oasis");
