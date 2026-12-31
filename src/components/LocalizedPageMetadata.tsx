@@ -30,6 +30,7 @@ export function LocalizedPageMetadata() {
       "/book",
       "/about",
       "/destination",
+      "/siwa-hotels",
       "/gallery",
       "/faq",
       "/contact",

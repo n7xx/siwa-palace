@@ -8,6 +8,7 @@ const PUBLIC_PATHS = new Set([
   "/book",
   "/about",
   "/destination",
+  "/siwa-hotels",
   "/gallery",
   "/faq",
   "/contact",

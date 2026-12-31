@@ -67,7 +67,7 @@ export function GoogleReviews() {
   }, []);
 
   const rating = live?.rating ?? 4.9;
-  const reviewCount = live?.reviewCount ?? 237;
+  const reviewCount = live?.reviewCount ?? 238;
   const reviews = live?.reviews ?? REVIEWS;
   return (
     <section className="border-y border-border bg-background py-20 lg:py-24">

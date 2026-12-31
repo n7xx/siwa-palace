@@ -21,6 +21,7 @@ import { Route as ImageSourcesRouteImport } from './routes/image-sources'
 import { Route as ManageRouteImport } from './routes/manage'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as SiwaHotelsRouteImport } from './routes/siwa-hotels'
 import { Route as StagingDashboardRouteImport } from './routes/staging-dashboard'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
@@ -110,6 +111,11 @@ const PrivacyRoute = PrivacyRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SiwaHotelsRoute = SiwaHotelsRouteImport.update({
+  id: '/siwa-hotels',
+  path: '/siwa-hotels',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StagingDashboardRoute = StagingDashboardRouteImport.update({
@@ -292,6 +298,7 @@ export interface FileRoutesByFullPath {
   '/manage': typeof ManageRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/siwa-hotels': typeof SiwaHotelsRoute
   '/staging-dashboard': typeof StagingDashboardRoute
   '/terms': typeof TermsRoute
   '/account': typeof AuthenticatedAccountRoute
@@ -335,6 +342,7 @@ export interface FileRoutesByTo {
   '/manage': typeof ManageRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/siwa-hotels': typeof SiwaHotelsRoute
   '/staging-dashboard': typeof StagingDashboardRoute
   '/terms': typeof TermsRoute
   '/account': typeof AuthenticatedAccountRoute
@@ -380,6 +388,7 @@ export interface FileRoutesById {
   '/manage': typeof ManageRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/siwa-hotels': typeof SiwaHotelsRoute
   '/staging-dashboard': typeof StagingDashboardRoute
   '/terms': typeof TermsRoute
   '/_authenticated/account': typeof AuthenticatedAccountRoute
@@ -426,6 +435,7 @@ export interface FileRouteTypes {
     | '/manage'
     | '/privacy'
     | '/reset-password'
+    | '/siwa-hotels'
     | '/staging-dashboard'
     | '/terms'
     | '/account'
@@ -469,6 +479,7 @@ export interface FileRouteTypes {
     | '/manage'
     | '/privacy'
     | '/reset-password'
+    | '/siwa-hotels'
     | '/staging-dashboard'
     | '/terms'
     | '/account'
@@ -513,6 +524,7 @@ export interface FileRouteTypes {
     | '/manage'
     | '/privacy'
     | '/reset-password'
+    | '/siwa-hotels'
     | '/staging-dashboard'
     | '/terms'
     | '/_authenticated/account'
@@ -559,6 +571,7 @@ export interface RootRouteChildren {
   ManageRoute: typeof ManageRoute
   PrivacyRoute: typeof PrivacyRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  SiwaHotelsRoute: typeof SiwaHotelsRoute
   StagingDashboardRoute: typeof StagingDashboardRoute
   TermsRoute: typeof TermsRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
@@ -653,6 +666,13 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/siwa-hotels': {
+      id: '/siwa-hotels'
+      path: '/siwa-hotels'
+      fullPath: '/siwa-hotels'
+      preLoaderRoute: typeof SiwaHotelsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/staging-dashboard': {
@@ -960,6 +980,7 @@ const rootRouteChildren: RootRouteChildren = {
   ManageRoute: ManageRoute,
   PrivacyRoute: PrivacyRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  SiwaHotelsRoute: SiwaHotelsRoute,
   StagingDashboardRoute: StagingDashboardRoute,
   TermsRoute: TermsRoute,
   AuthCallbackRoute: AuthCallbackRoute,
