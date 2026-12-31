@@ -47,7 +47,9 @@ describe("SEO AEO verified facts", () => {
     for (const variant of ["SiwaPalace", "سيوهبالاس", "سيوةبالاس", "فندق سيوه بالاس"]) {
       expect(lodging).toContain(variant);
     }
-    expect(factsText("ar").heading.startsWith("سيوه بالاس:")).toBe(true);
+    expect(factsText("ar").heading.startsWith("سيوه بالاس:")).toBe(
+      true,
+    );
     expect(factsText("ar").heading).toContain("فندق في سيوة");
     expect(factsText("ar").intro).toContain("فنادق سيوة");
     expect(factsText("en").heading.startsWith("Siwa Palace:")).toBe(true);
@@ -238,7 +240,9 @@ describe("SEO AEO verified facts", () => {
     expect(en.meta.find((entry) => entry.title)?.title).toBe(
       "Siwa Palace | Hotel in Siwa Oasis, Egypt",
     );
-    expect(ar.meta.find((entry) => entry.title)?.title?.startsWith("سيوه بالاس |")).toBe(true);
+    expect(
+      ar.meta.find((entry) => entry.title)?.title?.startsWith("سيوه بالاس |"),
+    ).toBe(true);
     expect(en.meta.find((entry) => entry.name === "description")?.content).toContain(
       "Siwa Palace Eco-Lodge",
     );
