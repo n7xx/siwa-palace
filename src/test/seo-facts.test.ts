@@ -47,9 +47,7 @@ describe("SEO AEO verified facts", () => {
     for (const variant of ["SiwaPalace", "سيوهبالاس", "سيوةبالاس", "فندق سيوه بالاس"]) {
       expect(lodging).toContain(variant);
     }
-    expect(factsText("ar").heading.startsWith("سيوه بالاس:")).toBe(
-      true,
-    );
+    expect(factsText("ar").heading.startsWith("سيوه بالاس:")).toBe(true);
     expect(factsText("ar").heading).toContain("فندق في سيوة");
     expect(factsText("ar").intro).toContain("فنادق سيوة");
     expect(factsText("en").heading.startsWith("Siwa Palace:")).toBe(true);
